@@ -32,6 +32,8 @@ from minio import Minio
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from psycopg_pool import AsyncConnectionPool
 
+from . import storage  # Partie 3 (daibbar) : nettoyage, stockage, preuve
+
 BUCKET = "logs"
 NODES = ("n1", "n2", "n3")
 
@@ -257,8 +259,8 @@ async def ingest_batch(request: Request):
 
 
 @app.get("/storage/status")
-async def storage_status():
-    return todo("partie 3")
+async def storage_status(request: Request):
+    return await storage.get_storage_status(request.app)
 
 
 @app.get("/integrity/status")
