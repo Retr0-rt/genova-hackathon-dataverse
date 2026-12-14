@@ -194,7 +194,7 @@ restent actifs, ce qui explique le résultat du couple de fixtures de rejeu.
 - [x] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *essai réel 14/12 18:52–18:55 UTC (heure VM) sur `d4f5cd5` : 200/200 lots signés acceptés en 202 pendant la panne, aucun 5xx ; `hk_storage_healthy{node="n2"}` à 0 dès le retour de `docker compose stop` ; `/health` = `degraded`, n2 `unhealthy`. Lecture Grafana non chronométrée séparément (Prometheus non publié sur l'hôte)*
 - [x] N2 relancé : objets manquants rattrapés en moins de 2 min — *essai réel : 200 copies N2 en attente → 0 en **16 s** après `docker compose start cold-n2`, recopiées et relues (SHA-256) ; 0 écriture N2 échouée ; `hk_chain_valid` custody et audit = 1 ; `/health` healthy*
 - [x] âge de la dernière vérification sous 15 s — *API déployée : `/integrity/status` → âge 3,7 s, passage de 0,04 s, intervalle 10 s*
-- [ ] tableaux de bord C et F : toutes les cases de la lecture simple alimentées pendant ces essais
+- [x] tableaux de bord C et F : toutes les cases de la lecture simple alimentées pendant ces essais — captures du 14/12 à 19:07–19:08 UTC dans `preuves/grafana/` : C = 1 altération, 1 réparation, 0 non réparée, 18,7 ms détection→réparation, dernière vérification 4 s, chaîne intacte OUI ; F = N2 joignable OUI, panne signalée OUI, retard N2 9,50 ms, 0 objet en attente, N2 a rattrapé N1 (1 531 objets), essai d'arrêt N2 visible en rouge sur les sondes et l'API. La case « le service a continué d'enregistrer » affiche le débit courant (0, en rouge, à 19:08 car plus aucun envoi), avec le pic pendant la panne dans sa courbe.
 
 ### D1 — Parties 3 et 4 contre la vraie pile (14/12, 17 h 02 UTC) : 61/61 contrôles
 
