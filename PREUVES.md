@@ -156,7 +156,7 @@ second corps sur la même route et obtenu un 202 et un 409.
 - [x] après chaque refus : aucune ligne dans `events` ni `custody`, aucun objet MinIO, une ligne dans `rejections` — le 14/12 à 19:25 UTC, trois refus (`key` 403, `clock` 422, `signature` 403) : `events` 5→5, `custody` 1→1, objets N1 1→1, `rejections` 2→5 (une ligne par refus, avec `batch_id`, `cause`, `http_code`).
 - [ ] au-delà de 20 000 événements/s, `hk_pow_difficulty` passe à 8 en moins de 2 s, puis revient à 6
 - [ ] les 6 métriques de la partie, `hk_rejections_total{cause}` et `hk_pow_window_events` bougent dans Grafana
-- [ ] tableaux de bord A, B et D : aucune case « pas de mesure » dans la lecture simple
+- [ ] tableaux de bord A, B et D : aucune case « pas de mesure » dans la lecture simple — *captures du 14/12 à 19:35–19:36 UTC dans `preuves/grafana/`. Non atteint : « pas de mesure » sur CPU (A), redémarrages de conteneurs (B) et « refus déclarés = refus enregistrés » (D) ; les mesures par conteneur (cAdvisor) n'arrivent pas dans Grafana. Constat honnête de A pendant l'essai à ~1 900 évén./s : p99 74,7 ms (> 50 ms) et 14 040 événements reçus non enregistrés, soit les 69 lots légitimes refusés en `clock` (422) sous charge. D : 27 signatures/clés refusées, 83 horloges refusées, 0 maillon sans signature valide, chaîne intacte.*
 
 ### Corpus transmis tel quel à l’API le 14/12 à 19:07 UTC
 
@@ -184,7 +184,7 @@ restent actifs, ce qui explique le résultat du couple de fixtures de rejeu.
 - [x] racine Merkle et `current_hash` recalculés à la main identiques aux nôtres — *3 lots du corpus (D1)*
 - [x] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche — *après les deux essais A4 (900 lots concurrents chacun) : 1 531 maillons, 1 531 `previous_hash` distincts, `hk_chain_valid{chain="custody"}` = 1 (14/12 19:00 UTC)*
 - [ ] suppression ou écrasement d'un objet N2/N3 avec le compte root refusé — *suppression de version refusée sur N2 et N3 (D1) ; écrasement à tester*
-- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *réponse validée contre `KIT/contracts/storage-status.schema.json` (jsonschema, 14/12 19:00 UTC) : conforme ; lecture des zones 3 et 4 de Grafana non relevée*
+- [x] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *réponse validée contre `KIT/contracts/storage-status.schema.json` (jsonschema, 14/12 19:00 UTC) : conforme. War Room à 19:34 UTC (`preuves/grafana/war-room-20261214-1934Z.png`), après 2 min de trafic (1 131 lots acceptés, 110 refus) : zone 3 = âge de vérification 11,5 s, 0 incident, 0 restauration, 10 derniers maillons `valid` ; zone 4 = retard de réplication n1 8 ms, n2 12,8 ms, n3 12,3 ms*
 - [x] tableau de bord G : « secrets suspects restés en clair » reste à 0 — *après correctif `d4f5cd5`, corpus 03 frais : six relevés instantanés et maximum glissant 15 min à 0 entre 18:57:09 et 18:57:34 UTC ; preuve ci-dessous, sans effacer les anciennes mesures*
 
 ## Partie 4 — Détecter et réparer
@@ -316,8 +316,8 @@ cette fenêtre de 25 s ; l'ancien faux positif reste documenté dans les rapport
 
 - [ ] 60 s à 15 000 événements/s : zéro `500`, zéro lot légitime perdu, p99 ≤ 50 ms
 - [ ] pic au-delà de 20 000 événements/s : lots légitimes acceptés, PoW invalides refusés en `429`, `/health` en moins d'1 s
-- [ ] les 14 métriques obligatoires et les 15 de tableau de bord exposées ; les 5 zones de la War Room avec des données réelles
-- [ ] la Synthèse et les 6 tableaux de bord des épreuves alimentés pendant nos essais (aucune case « pas de mesure »)
+- [ ] les 14 métriques obligatoires et les 15 de tableau de bord exposées ; les 5 zones de la War Room avec des données réelles — *métriques : `validate.py --base-url` PASS (`live_metrics` et `live_metrics_dashboard` : aucune absente). War Room : zones 1 à 4 alimentées ; zone 5 partielle (journal d'audit « No data » dans le panneau), donc non coché.*
+- [ ] la Synthèse et les 6 tableaux de bord des épreuves alimentés pendant nos essais (aucune case « pas de mesure ») — *Synthèse à 19:37 UTC : API OUI, 3 archives joignables, chaînes intactes OUI, 0 incident non réparé, G = 0 secret en clair ; mais CPU et mémoire « pas de mesure » (cAdvisor), donc non coché.*
 - [ ] `validate.py --base-url` et `preflight-submission.py --stage final` : PASS
 - [ ] archive décompressée dans un dossier neuf : démarre réseau coupé, `healthy` en moins de 5 min
 - [x] `README.md` complet, aucun `.env` ni clé privée dans l'archive — clone neuf de `main` le 14/12 à 19:20 UTC : `git ls-files` ne contient aucun `.env`, `.key` ni clé privée ; contrôles `fichiers_secrets` et `liens_hors_rendu` du préflight : PASS ; assistants IA déclarés dans le README.
