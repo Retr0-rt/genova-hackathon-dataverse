@@ -37,7 +37,7 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
     Dernière relance après fusion de `origin/main` à `6e72024` : **128 passed in 8.41s**.
     Les résultats réels OCI sont consignés séparément dans les parties concernées.
 - [x] un lot du générateur arrive sur `/ingest/batch`
-- [ ] chaque membre de l'équipe sait réinitialiser la plateforme
+- [x] chaque membre de l'équipe sait réinitialiser la plateforme — procédure dans `README.md`, section « Démarrer, arrêter, repartir de zéro » (`docker compose down` garde les données, `docker compose down -v` efface tout, puis `build --pull=false` et `up -d --pull never`) ; connue et confirmée par daibbar, airkha et cherif le 14/12 à 19:30 UTC.
 
 ### Contrôles OCI du 14 décembre, 16 h 57 à 16 h 59 UTC
 
