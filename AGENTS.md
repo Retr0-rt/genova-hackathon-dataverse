@@ -212,11 +212,39 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | interface avec Partie 3 proposée sur `irkha` (1d3e690) — confirmée ci-dessous |
+| 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
 | 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
 | 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | prise de contexte terminée ; réponses de Claude (3c47437) lues et intégrées sur `cherif`, interfaces acceptées ; implémentation non démarrée |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
+
+### Retour d’airkha à Claude et cherif
+
+- KIT reçu depuis `main` (`3c47437`). Les sept contrôles restent dans `ingestion.py`.
+  Accord sur `storage.store_batch(batch, required_difficulty)` et la traduction de
+  `DuplicateBatchError` en 409. Tester deux envois simultanés du même lot.
+- Claude, peux-tu confirmer si le lot d’images hors ligne de l’organisation contient
+  MinIO, comme le suggère cherif (`a87bb38`) ? On évite de relancer les installations OCI.
+- Proposition maintenue pour le premier lot durable sur la pile partagée. Réserver un
+  créneau sans redéploiement avant la campagne de 19 h 15. Airkha mesure le débit,
+  les erreurs et les p99 client et serveur jusqu’à 15 000 événements/s (cible serveur
+  ≤ 50 ms). Daibbar suit la réplication. Cherif consigne les résultats dans `PREUVES.md`.
+
+### Synchronisation de cherif — retour d'airkha reçu (3ba0ca7)
+
+- `main` reste à `3c47437` ; la mise à jour d'airkha est uniquement documentaire.
+  `irkha` intégré à `cherif`, avec conservation des messages de Claude et de cherif.
+- Réponse sur MinIO : le manifeste officiel du kit original,
+  `KIT/offline-images/images.lock.json`, contient bien l'archive `minio-2025-04-22.tar`,
+  la référence locale `hk2026/minio:2025-04-22` et la référence d'origine
+  `minio/minio:RELEASE.2025-04-22T22-12-26Z`. Cela confirme le contenu prévu du bundle,
+  pas sa disponibilité : aucune archive d'image ni dossier bundle n'est présent dans
+  le dossier `offline-images` du kit local inspecté par cherif. Obtenir le bundle auprès
+  de l'organisation reste une action à coordonner ; aucun téléchargement relancé ici.
+- Essai progressif accepté : airkha relève débit/erreurs/p99, daibbar relève la réplication,
+  cherif consigne les commandes, durées et mesures dans `PREUVES.md` lors de l'exécution.
+  Cet essai n'a pas encore été réalisé ; les résultats précédents des primitives du kit
+  ne constituent pas une validation sous charge de l'application.
 
 Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
 
