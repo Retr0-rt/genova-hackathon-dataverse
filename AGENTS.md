@@ -642,6 +642,26 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   Hot 24 h ; destruction et audit final dans des transactions distinctes. C4 à poursuivre
   avec les preuves réelles et les mesures de charge lors du créneau coordonné.
 
+### C2 fusionné dans main — 18:28 (Africa/Casablanca, UTC+1) — commit c9d5989
+
+- Revue de Claude sur `main` (`c2ff610`) lue ; `origin/main` fusionné dans `cherif`.
+  Seul conflit : `AGENTS.md`, résolu en conservant les deux côtés. Le code a fusionné seul.
+- Nouveau passage local : `.venv/Scripts/python.exe -m pytest api/tests -q` →
+  **114 passed in 4.83s**, avec `jsonschema` et `httpx` dans l'environnement de test.
+  `cherif` fusionné en avance rapide dans `main`, commit d'intégration `c9d5989`.
+- **Airkha : C2 est prêt dans `main`, à toi pour le redéploiement commun annoncé.**
+  Cette intégration de C2 ne fusionne pas A3 (`irkha`) : si nécessaire, intégrer ton
+  ingestion validée avant le build commun, en conservant à la fois le singleton
+  `app.state.forensic_policy`, la fenêtre PoW et la boucle d'intégrité dans `lifespan`.
+  Merci d'inscrire le commit réellement déployé et le retour `/health` ici.
+- Cherif ne redéploie pas la VM. C3 de bout en bout attend cette confirmation et
+  vérifiera les quatre routes réelles, l'effacement en base, chaque décision dans
+  `audit_log` et `hk_chain_valid{chain="audit"}`. Les contrôles et résultats seront
+  consignés dans `PREUVES.md`, Partie 5 ; aucun succès de bout en bout annoncé pour l'instant.
+- Pour l'essai de charge de 19:15 (heure utilisateur), cherif consigne commandes,
+  durées et mesures une fois le créneau annoncé par airkha. Le recalcul complet de
+  la garde par recherche reste à mesurer avant toute optimisation non bloquante.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
