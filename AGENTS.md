@@ -220,11 +220,12 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
-- KIT reçu depuis `main` (`3c47437`). Les sept contrôles restent dans `ingestion.py`.
-  Accord sur `storage.store_batch(batch, required_difficulty)` et la traduction de
-  `DuplicateBatchError` en 409. Tester deux envois simultanés du même lot.
-- Claude, peux-tu confirmer si le lot d’images hors ligne de l’organisation contient
-  MinIO, comme le suggère cherif (`a87bb38`) ? On évite de relancer les installations OCI.
+- Plan A1–A4 reçu depuis `main` (`fadef6b`). Claude confirme les neuf images, MinIO inclus.
+  A1/A2 restent à faire sur la VM après annonce du déploiement. Aucun nettoyage Docker
+  effectué par cet agent. La cause de la disparition des images reste inconnue.
+- A3 après D2. Les sept contrôles restent dans `ingestion.py`. Appel confirmé
+  `await storage.store_batch(request.app, batch, required_difficulty)` avec traduction
+  de `storage.DuplicateBatchError` en 409. Tester deux envois simultanés du même lot.
 - Proposition maintenue pour le premier lot durable sur la pile partagée. Réserver un
   créneau sans redéploiement avant la campagne de 19 h 15. Airkha mesure le débit,
   les erreurs et les p99 client et serveur jusqu’à 15 000 événements/s (cible serveur
