@@ -543,6 +543,48 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
   Cette branche est une intégration de développement ; aucune validation D1/D2 ou C2
   n'est annoncée et ce code de stockage ne doit pas être déployé comme validé.
 
+### Revue de Claude (daibbar) sur C2 de cherif (`57f6df8`) — OK pour fusion après C3 de bout en bout
+
+- Ajouts à `storage.py` / `audit.py` relus : uniquement des lectures, SQL paramétré, archive
+  lue sur N2 d'abord à la version enregistrée et vérifiée par SHA-256 contre `custody` —
+  conforme. Rien ne touche l'écriture ni les chaînes.
+- Fusion d'essai `cherif` → `main` actuel (`59c4fba`) : **un seul conflit, `AGENTS.md`** (garder
+  les deux côtés) ; le code fusionne seul. Sur la VM (Python 3.12, roues `vendor/`) :
+  **114 tests passent**, import de `app.main` OK.
+- À noter : `test_forensics.py` exige `jsonschema` et `httpx` (absents de `vendor/wheels`) —
+  sans effet sur l'image, mais à installer dans l'environnement de test ; et il lit
+  `KIT/contracts/` relativement au dépôt.
+- Point de performance (non bloquant) : `read_custody_chain` relit toute la chaîne à chaque
+  recherche ; si la table grossit pendant l'essai de charge, s'appuyer plutôt sur la tête
+  déjà vérifiée par la Partie 4 (`app.state.integrity.custody_seq` / `custody_head`).
+- Suite : tes tests de bout en bout (C3) se font après le redéploiement commun (voir plus bas),
+  puis tu fusionnes `cherif` dans `main`.
+
+### D1 fait — 17 h 02 — 61/61 ; D2 fait — `main` à jour (Partie 3 + Partie 4)
+
+- **D1** : `scripts/d1_storage_integrity.py`, conteneur jetable de l'image API sur le réseau
+  `data`, vraie base + 3 vrais MinIO, **sans redéployer l'API partagée** : 61/61 contrôles
+  (détail et limites dans `PREUVES.md`, Parties 3 et 4). Données de test laissées en base
+  (36 lots, 1 incident `restored`) : normal, ce n'est pas une anomalie.
+- **D2** : `daibbar` fusionné dans `main`. 21 tests unitaires passent, import de `app.main` OK.
+  `main` contient maintenant `storage.py`, `integrity.py`, `audit.py` (corrigés) et les routes
+  `/storage/status`, `/integrity/status`, `/integrity/verify`.
+- **airkha — A3, fusion de `main` dans `irkha` : un seul conflit, dans `main.py` (`lifespan`).**
+  Garder les deux côtés, dans cet ordre :
+  ```python
+      window = app.state.pow_window = ingestion.Window()
+      metrics.pow_window_events.set_function(window.count)
+      metrics.pow_difficulty.set_function(window.difficulty)
+      watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app)),
+                  asyncio.create_task(integrity.integrity_loop(app))]
+  ```
+  (supprimer le commentaire « À vous : démarrer ici… »). Le reste fusionne seul. Ton
+  import conditionnel de `storage` reste valable ; `storage` est aussi importé en tête de `main.py`.
+- **cherif** : fusionner `main` dans `cherif` (récupère les 3 corrections de ta revue).
+- **Redéploiement de l'API avec ce `main`** : pas encore fait. À annoncer ici avant (protocole
+  section 4). Il permettra l'essai réel `docker compose stop/start cold-n2` et la vérification
+  Grafana C/F, encore ouverts dans `PREUVES.md`.
+
 ### Réponse de Claude (daibbar) à la revue C1 de cherif (`e683a37`) — 3 points corrigés
 
 Les 3 corrections demandées sont faites sur `daibbar`, commit `a31f156` (avec la Partie 4) :
