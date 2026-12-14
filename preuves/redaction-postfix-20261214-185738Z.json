@@ -1,0 +1,169 @@
+{
+  "stage": "postfix-secret-corpus",
+  "started_at": "2026-12-14T18:57:09.782638+00:00",
+  "checks": [
+    {
+      "name": "deployed_redacted_marker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fixture_payload_intact",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fixture_key_authorized",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "original_signature_valid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all_four_secret_families_in_fixture",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh_envelope_accepted",
+      "ok": true,
+      "detail": "HTTP 202"
+    },
+    {
+      "name": "all_fixture_events_stored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no_raw_secret_marker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no_old_secret_placeholder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new_redacted_placeholders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_detector_regex_zero_on_new_batch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_instant_zero_sample_1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_instant_zero_sample_2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_instant_zero_sample_3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_instant_zero_sample_4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_instant_zero_sample_5",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "official_instant_zero_sample_6",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "fixture": "KIT/sample-corpus/03-secret-leak-batch.json",
+  "fixture_sha256": "2f26a3c5add4573d491f567cff7d47400ab82f33f1eb16d517f4aa3b5342ccfe",
+  "deployment": "d4f5cd5",
+  "logs_preserved": true,
+  "official_detector_changed": false,
+  "health_before": "healthy",
+  "batch_id": "afb877c5-ea78-41fd-85cf-3979337cb3e9",
+  "event_count": 8,
+  "database": {
+    "rows": 8,
+    "raw_secret_markers": 0,
+    "old_placeholders": 0,
+    "redacted_rows": 8,
+    "official_regex_matches": 0
+  },
+  "monitoring_samples": [
+    {
+      "at": "2026-12-14T18:57:09.844957+00:00",
+      "instant": [
+        0.0
+      ],
+      "panel_15m": [
+        0.0
+      ]
+    },
+    {
+      "at": "2026-12-14T18:57:14.847302+00:00",
+      "instant": [
+        0.0
+      ],
+      "panel_15m": [
+        0.0
+      ]
+    },
+    {
+      "at": "2026-12-14T18:57:19.849336+00:00",
+      "instant": [
+        0.0
+      ],
+      "panel_15m": [
+        0.0
+      ]
+    },
+    {
+      "at": "2026-12-14T18:57:24.851496+00:00",
+      "instant": [
+        0.0
+      ],
+      "panel_15m": [
+        0.0
+      ]
+    },
+    {
+      "at": "2026-12-14T18:57:29.853571+00:00",
+      "instant": [
+        0.0
+      ],
+      "panel_15m": [
+        0.0
+      ]
+    },
+    {
+      "at": "2026-12-14T18:57:34.855750+00:00",
+      "instant": [
+        0.0
+      ],
+      "panel_15m": [
+        0.0
+      ]
+    }
+  ],
+  "panel_historical_only": false,
+  "state": "VERIFIED",
+  "finished_at": "2026-12-14T18:57:34.857717+00:00",
+  "duration_seconds": 25.075,
+  "passed": 17,
+  "failed": 0,
+  "result": "PASS"
+}

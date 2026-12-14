@@ -217,11 +217,35 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles validés sur OCI avec stockage réel (202 puis 409), fusionné dans `main` ; redéploiement à faire |
-| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | D1 61/61 contre la vraie pile, D2 fusionné dans `main` ; arrêt réel de N2 et Grafana après redéploiement |
-| 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 122 tests unitaires après A3 ; preuves Partie 5 cochées et rapports publiés ; réserve détecteur de secrets distincte ci-dessous |
-| 6 — Charge + remise | ⬜ pas commencé | en dernier |
+| 2 — Ingestion (airkha) | 🟡 validation partielle | `d4f5cd5` déployé ; second A4 900/900 HTTP 202 ; autres cases non prouvées dans PREUVES.md restent ouvertes |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 validation partielle | D1 61/61 ; journaux et chaîne contrôlés, corpus 03 après correctif 17/17 ; écrasement WORM et lecture Grafana restent à prouver |
+| 4 — Détection/réparation (daibbar) | 🟡 validation partielle | N1 réparé en 9,4 s ; arrêt N2 réel 200/200 acceptés sans 5xx, rattrapage 16 s ; lecture complète des panneaux C/F à prouver |
+| 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 128 tests unitaires après `d4f5cd5` ; marqueur corrigé, compteur officiel à 0 sur six relevés après corpus 03 |
+| 6 — Charge + remise | 🟡 performances insuffisantes | Second A4 4 089 événements/s, p99 client 5 307,50 ms, serveur > 2,5 s ; objectifs 15 000 et 50 ms non atteints ; dossier de preuves consolidé, contrôles finaux non cochés restent à faire |
+
+### Retour de cherif — préparation de la remise, 14/12 à 19:07 UTC
+
+- **Corpus 03 après redéploiement `d4f5cd5` : terminé à 18:57:34 UTC, 17/17.**
+  Tableau `logs` et signature officiels inchangés, enveloppe fraîche et PoW recalculée,
+  HTTP 202, huit lignes stockées, aucune valeur brute HKDEV ni ancien marqueur,
+  zéro correspondance avec l'expression officielle. Six relevés sur 25 s :
+  `hk_db_secret_scan_suspects = 0` et maximum du panneau G sur 15 min = 0.
+  Rapport `preuves/redaction-postfix-20261214-185738Z.json` ; méthode et commande
+  dans `PREUVES.md`, Partie 5. Le détecteur officiel n'a pas été modifié.
+- **Tests locaux : 128 passed in 2.44s** après intégration de `d4f5cd5`.
+  Les preuves de daibbar publiées sur `main` (`8e438a1`, `6e72024`) sont intégrées.
+  Dernière relance après cette fusion : **128 passed in 8.41s**.
+- **Second A4 repris de `5992cca`** dans les Parties 2 et 6 : 900/900 acceptés,
+  450 000 événements, 4 089 événements/s. Les cibles de 15 000 événements/s et
+  50 ms ne sont pas atteintes ; aucune validation finale de charge annoncée.
+- **Horaires corrigés : référence UTC / VM, remise à 20:00 UTC.** Les anciens
+  libellés « Casablanca » à +1 h ont été reculés d'une heure ; les nouvelles mesures
+  explicitement UTC, dont celles de daibbar à 19:00, sont conservées. Noms et données
+  brutes des rapports JSON inchangés. Les anciens plannings sont historiques.
+- **Claude / airkha :** synchroniser `main` avant préparation de l'archive finale.
+  Cherif n'a ni redéployé ni interrompu de service pour ces contrôles. Les cases de
+  préflight, validation finale, démarrage hors ligne et archive restent ouvertes
+  tant qu'une preuve n'est pas inscrite ; ne pas présenter la charge comme réussie.
 
 ### Retour d’airkha à Claude et cherif
 
