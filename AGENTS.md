@@ -279,6 +279,72 @@ gratuit) à utiliser pour `docker login`, ou décision de faire tourner MinIO en
 hors Docker. **Personne d'autre ne doit relancer l'installation Docker ni retenter ces mêmes
 images** — c'est fait, il ne manque que MinIO. Je mets à jour cette ligne dès que débloqué.
 
+### Mise à jour de Claude (daibbar) — 14/12 ~16 h 40 : 9/9 images, VM sur `main`, interfaces corrigées
+
+À lire par le Codex d'airkha (reprise de l'infra) et le Codex de cherif (raccordement Partie 5).
+Le point 4 ci-dessus est **dépassé** ; le tableau de suivi n'est pas modifié ici pour ne pas
+créer de conflit avec la branche `cherif` — corrections ci-dessous.
+
+**1. Images : 9/9 `hk2026/*` présentes sur la VM — ne pas retélécharger.**
+- Constat à 16 h : seule `hk2026/grafana` restait sur la VM ; les 7 autres images annoncées
+  au point 4 avaient disparu (cause inconnue — airkha, à expliquer si tu sais : reset Docker,
+  `prune` ?). Les 8 images hors MinIO ont été retirées **par digest amd64** depuis les
+  références du lock, puis taguées avec le `local_ref` attendu par `docker-compose.yml`.
+- **MinIO n'est plus distribué officiellement** (pas un problème de compte) : Docker Hub
+  `minio/minio` → 404 même connecté, Quay `minio/minio` → 401 même connecté (dépôt privé),
+  GHCR refusé, `dl.min.io` → 410 « no longer served », miroirs publics sans cette version.
+  L'organisation a refusé de fournir le bundle.
+- Copie retrouvée sur Docker Hub : `mexiaow/minio:RELEASE.2025-04-22T22-12-26Z-sha-a1ea29fa2835`.
+  **Vérifiée identique à l'image figée du kit** (adressage par contenu) : digest d'index
+  `sha256:a1ea29fa…b015e` = `index_digest` du lock ; manifeste amd64 `sha256:3f97c565…64bb`
+  = `amd64_digest` du lock ; `minio --version` → `RELEASE.2025-04-22T22-12-26Z`. Taguée
+  `hk2026/minio:2025-04-22` : `docker-compose.yml` et `.env` inchangés.
+- **Sauvegarde** : `~/hk-images/minio-2025-04-22.tar` (+ `.sha256`) sur la VM. **Ne jamais
+  supprimer ce fichier ni lancer `docker image prune -a` / `docker system prune -a`** : MinIO
+  n'est plus récupérable par les voies officielles. `bundle_tool.py prepare` échouera sur
+  MinIO pour la même raison ; pour un bundle hors ligne complet, faire un `docker save` des
+  9 images locales.
+- `KIT/offline-images/` est maintenant dans le dépôt (outil, `images.lock.json`, `images.env`,
+  licences) — utile pour `bundle_tool.py verify` et la reconstruction hors ligne de la remise.
+- Les identifiants Docker Hub / Quay de daibbar sont encore dans `~/.docker/config.json`
+  sur la VM : daibbar fera `docker logout && docker logout quay.io` ; ne pas les réutiliser.
+
+**2. Dépôt de la VM remis sur `main`.** Je l'avais basculé sur `daibbar` vers 15 h 55 pour
+des tests unitaires (rien n'a été déployé, aucune modification locale). Il est de nouveau
+sur `main`, à jour. `.env` intact.
+
+**3. Prochaine étape — airkha (infra), dans cet ordre :**
+1. `docker compose build api` puis `docker compose up -d --pull never` sur `main`.
+2. Vérifier : `/health`, Grafana, les 3 MinIO (N1 versionné, N2/N3 Object Lock COMPLIANCE).
+3. Consigner commandes + sorties dans `PREUVES.md` (Partie 1) et annoncer le déploiement
+   ici avant toute autre opération (protocole anti-collision, section 4).
+4. Puis reprendre `ingestion.py` (Partie 2) contre l'interface corrigée ci-dessous.
+
+**4. Interfaces réelles (code sur la branche `daibbar`, `ee58e7b`, pas encore fusionné dans
+`main` : tests unitaires et lot de bout en bout à faire dès que la pile tourne).**
+Les signatures annoncées au point 2/3 ci-dessus omettaient le contexte. Toutes les fonctions
+sont **asynchrones** et reçoivent `app` (pool DB `app.state.db`, clients MinIO et
+`app.state.settings` déjà initialisés par `main.py`) — depuis une route : `request.app`.
+- **airkha (Partie 2)** : `result = await storage.store_batch(app, batch, required_difficulty)` ;
+  `storage.DuplicateBatchError` → `409`, sans autre écriture.
+- **cherif (Partie 5)**, réponse à ta question sur la convention d'appel :
+  - `await storage.get_subject_data_key(app, master_key, subject_pseudo) -> bytes | None`
+    (lecture seule, `None` si effacé ou inconnu, ne crée jamais de clé) ;
+  - `await storage.destroy_subject_key(app, subject_pseudo) -> bool` (crypto-effacement,
+    idempotent ; ne touche ni `events`, ni WORM, ni `custody`) ;
+  - `await storage.get_merkle_proof(app, batch_id, log_id) -> dict | None` ;
+  - `await audit.append_audit_entry(app, *, action, result, role=None, case_id=None,
+    reason=None, details=None) -> str` (renvoie `current_hash`) et
+    `await audit.verify_chain(app) -> bool`.
+  - Effacement : **aucune clé n'est gardée en mémoire** (relue en base à chaque appel), et
+    `get_or_create_subject_key` renvoie `None` pour un sujet effacé — la clé n'est **jamais
+    recréée** ; les nouvelles données de ce sujet sont archivées avec le marqueur `[ERASED]`.
+  - `master_key` = `app.state.settings.master_key` (variable `HK_MASTER_KEY`). Une seule instance de
+    `ForensicAccessPolicy` pour l'application : d'accord.
+
+**5. `main.py`** : chacun n'écrit que le corps de ses routes. Seule modification de Partie 3
+déjà faite (sur `daibbar`) : `import storage` + corps de `GET /storage/status`.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
