@@ -64,15 +64,19 @@ _SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 
 def redact_secrets(text: str) -> tuple[str, dict[str, int]]:
-    """Remplace chaque secret reconnu par `[SECRET:<kind>]` ; renvoie le texte
+    """Remplace chaque secret reconnu par `[REDACTED:<kind>]` ; renvoie le texte
     masqué et le nombre de remplacements par famille (token/password/cookie/key),
-    pour alimenter `hk_secret_redactions_total{kind=...}`."""
+    pour alimenter `hk_secret_redactions_total{kind=...}`.
+
+    Marqueur `[REDACTED:…]` et non `[SECRET:…]` : le détecteur officiel du kit
+    (`monitoring/exporters/postgres-queries.yaml`) reconnaît `secret:<x>` comme un secret
+    en clair, donc notre propre marqueur le déclenchait (faux positif, tableau de bord G)."""
     counts: dict[str, int] = {}
 
     def _make_repl(kind: str):
         def _repl(_match: re.Match[str]) -> str:
             counts[kind] = counts.get(kind, 0) + 1
-            return f"[SECRET:{kind}]"
+            return f"[REDACTED:{kind}]"
         return _repl
 
     masked = text
@@ -104,6 +108,36 @@ def _wrap_key(master_key: str, raw_key: bytes) -> bytes:
 def _unwrap_key(master_key: str, wrapped: bytes) -> bytes:
     nonce, ciphertext = wrapped[:12], wrapped[12:]
     return AESGCM(_kek(master_key)).decrypt(nonce, ciphertext, None)
+
+
+async def get_or_create_subject_keys(app, master_key: str, subject_pseudos: set[str]) -> dict[str, bytes | None]:
+    """Clés de données de TOUS les sujets d'un lot en 2 à 3 requêtes (au lieu d'une par
+    événement : 500 allers-retours par lot faisaient tomber le débit à ~1 500 évén./s).
+
+    Même règle que `get_or_create_subject_key` : `None` pour un sujet effacé, jamais recréé.
+    """
+    if not subject_pseudos:
+        return {}
+    pseudos = sorted(subject_pseudos)
+    query = "SELECT subject_pseudo, wrapped_key, destroyed_at FROM subject_keys WHERE subject_pseudo = ANY(%s)"
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(query, (pseudos,))
+        rows = await cur.fetchall()
+        missing = set(pseudos) - {row[0] for row in rows}
+        if missing:
+            new_rows = [(p, _wrap_key(master_key, AESGCM.generate_key(bit_length=256))) for p in sorted(missing)]
+            async with conn.cursor() as ins:
+                await ins.executemany(
+                    "INSERT INTO subject_keys (subject_pseudo, wrapped_key) VALUES (%s, %s)"
+                    " ON CONFLICT (subject_pseudo) DO NOTHING", new_rows)
+            await conn.commit()
+            # Une requête concurrente a pu créer certaines clés : on relit la version qui fait foi.
+            cur = await conn.execute(query, (sorted(missing),))
+            rows += await cur.fetchall()
+    keys: dict[str, bytes | None] = {}
+    for pseudo, wrapped, destroyed_at in rows:
+        keys[pseudo] = None if destroyed_at is not None or wrapped is None else _unwrap_key(master_key, bytes(wrapped))
+    return keys
 
 
 async def get_or_create_subject_key(app, master_key: str, subject_pseudo: str) -> bytes | None:
@@ -194,7 +228,7 @@ def decrypt_personal_blob(raw_key: bytes, blob_b64: str) -> bytes:
 
 # --- traitement d'un événement reçu ---------------------------------------------
 
-async def _process_event(app, settings, raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, int]]:
+def _process_event(settings, raw: dict[str, Any], keys: dict[str, bytes | None]) -> tuple[dict[str, Any], dict[str, Any], dict[str, int]]:
     hmac_key = settings.hmac_key
     src_pseudo = hklib.pseudonym(hmac_key, raw["src_ip"])
     dst_pseudo = hklib.pseudonym(hmac_key, raw["dst_ip"])
@@ -217,7 +251,7 @@ async def _process_event(app, settings, raw: dict[str, Any]) -> tuple[dict[str, 
         "content_masked": masked_text,
     }
 
-    raw_key = await get_or_create_subject_key(app, settings.master_key, subject_pseudo)
+    raw_key = keys.get(subject_pseudo)
     if raw_key is None:
         personal_encrypted = None  # sujet déjà effacé : rien de réversible stocké pour lui
     else:
@@ -343,8 +377,10 @@ async def store_batch(app, batch: dict[str, Any], required_difficulty: int) -> d
     cleaned_rows: list[dict[str, Any]] = []
     archive_logs: list[dict[str, Any]] = []
     redaction_totals: dict[str, int] = {}
+    keys = await get_or_create_subject_keys(
+        app, settings.master_key, {hklib.pseudonym(settings.hmac_key, raw["subject_id"]) for raw in logs})
     for index, raw in enumerate(logs):
-        cleaned, archived_entry, counts = await _process_event(app, settings, raw)
+        cleaned, archived_entry, counts = _process_event(settings, raw, keys)
         cleaned["leaf_index"] = index
         cleaned["leaf_hash"] = leaves_hex[index]
         cleaned_rows.append(cleaned)

@@ -21,7 +21,7 @@ LOG_ID = "11111111-1111-4111-8111-111111111111"
 BATCH_ID = "22222222-2222-4222-8222-222222222222"
 SUBJECT = "synthetic-person-to-erase"
 PERSONAL = {"subject_id": SUBJECT, "src_ip": "203.0.113.10", "dst_ip": "10.0.0.8",
-            "actor": "synthetic-user", "free_text": "[SECRET:token]"}
+            "actor": "synthetic-user", "free_text": "[REDACTED:token]"}
 SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "KIT/contracts/forensic-proof.schema.json").read_text(encoding="utf-8"))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA, format_checker=jsonschema.FormatChecker())
 
