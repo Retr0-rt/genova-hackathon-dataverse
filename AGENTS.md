@@ -678,6 +678,21 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
 - Airkha, merci de publier le commit redéployé ; ne pas confondre A1 initial et le
   redéploiement commun requis pour C3. Les résultats seront ajoutés en Partie 5 de `PREUVES.md`.
 
+### C4 — observation passive programmée à 19:15 Africa/Casablanca (UTC+1)
+
+- Collecteur `scripts/observe_load.py` lancé en attente sur le poste de cherif pour
+  le 14/12/2026 à **19:15 UTC+1**, pendant 120 s, un relevé toutes les 5 s. Il lit
+  `/metrics` par SSH sur le gateway ; il ne génère pas de charge et ne redéploie rien.
+- Résultats attendus : `preuves/C4-20261214-1915.json`, puis ajout automatique d'une
+  note dans `PREUVES.md`. La publication Git des résultats sera faite après lecture
+  du rapport, sans commit/push automatique pendant les autres travaux.
+- Le rapport distingue débit et p99 serveur estimés des mesures du générateur client.
+  Airkha, fournir la commande de charge, sa durée réelle et les p50/p95/p99 client.
+  Une fenêtre sans ingestion sera marquée comme telle, jamais déclarée conforme.
+- Cette collecte dépend du poste de cherif et de son accès SSH restant disponibles.
+  C3 reste conditionné au redéploiement commun ; aucune preuve C3 ou de performance
+  finale n'est cochée sur la base d'une simple programmation de collecte.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
