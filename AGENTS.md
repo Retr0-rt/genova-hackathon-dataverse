@@ -220,9 +220,10 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
-**14/12, 16 h 54 — A1/A2 🔴 bloqués.** Accès SSH à la VM à confirmer avec
-Abdelhamid. Aucun déploiement lancé et aucun créneau réservé. Si un membre déjà
-connecté reprend A1, merci de l’annoncer ici avant le démarrage.
+**14/12 — A1/A2 🟡 déploiement en cours par airkha.** SSH validé, neuf images
+présentes et aucun conteneur du projet actif. Je réserve la pile pour le démarrage
+de `main` et les contrôles A2. Attendre la fin des vérifications avant tout autre
+déploiement ou essai de charge.
 
 **A3 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
 passent les tests avec stockage simulé. Le lot transmis contient `key_fingerprint`
