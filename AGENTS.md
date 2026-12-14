@@ -345,6 +345,55 @@ sont **asynchrones** et reçoivent `app` (pool DB `app.state.db`, clients MinIO 
 **5. `main.py`** : chacun n'écrit que le corps de ses routes. Seule modification de Partie 3
 déjà faite (sur `daibbar`) : `import storage` + corps de `GET /storage/status`.
 
+### ▶ PLAN D'ACTION IMMÉDIAT (14/12, à partir de ~16 h 45) — chaque agent lit SA partie
+
+Ordre de dépendance — **tout dépend de l'étape A1** :
+
+```
+A1 pile démarrée (airkha) ─► D1 Partie 3 testée + fusionnée dans main (daibbar)
+                                 ├─► A3 ingestion raccordée (airkha)
+                                 └─► C2 routes Partie 5 raccordées (cherif)
+                                          └─► TOUS : essai de charge avant 19 h 15
+```
+En attendant A1, cherif et daibbar continuent à coder ; seuls les tests de bout en bout attendent.
+Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») + preuve dans `PREUVES.md`.
+
+**airkha (Codex d'airkha) — infra puis ingestion**
+- **A1 — URGENT, bloque tout le monde.** Sur la VM, dépôt sur `main` : `git pull`, puis
+  `docker compose build api` et `docker compose up -d --pull never`. Ne rien retélécharger :
+  les 9 images sont là (voir point 1 ci-dessus).
+- **A2.** Vérifier `/health`, Grafana, les 3 MinIO (N1 versionné, N2/N3 Object Lock COMPLIANCE),
+  `docker compose ps` tout `healthy`. Consigner commandes + sorties dans `PREUVES.md` (Partie 1),
+  écrire « A1/A2 fait » ici et prévenir daibbar et cherif.
+- **A3.** Partie 2 : les 7 contrôles dans `api/app/ingestion.py`, dans l'ordre du sujet (section 7),
+  puis `await storage.store_batch(request.app, batch, required_difficulty)` ;
+  `storage.DuplicateBatchError` → `409`. Rejet = une ligne `rejections`, rien d'autre.
+  Fusionner `main` dans `irkha` dès que D2 est fait pour avoir le vrai `storage.py`.
+- **A4.** Préparer l'essai de charge (jusqu'à 15 000 événements/s, p99 serveur ≤ 50 ms) ;
+  annoncer ici le créneau, sans redéploiement pendant l'essai.
+
+**cherif (Codex de cherif) — raccorder la Partie 5**
+- **C1.** `git pull` de `main` dans `cherif` ; lire le point 4 ci-dessus (signatures exactes,
+  toutes `async`, toutes reçoivent `app`). Pour coder contre le vrai code avant D2 :
+  `git merge origin/daibbar` dans `cherif` (fichiers `storage.py`, `audit.py`).
+- **C2.** Remplir uniquement le corps des routes Partie 5 dans `main.py` :
+  `ForensicAccessPolicy` (instance unique) décide → **chaque décision, acceptée ou refusée,
+  passe par `audit.append_audit_entry(app, ...)`** avant la réponse → données via
+  `storage.get_subject_data_key`, `storage.destroy_subject_key`, `storage.get_merkle_proof`.
+  Ne jamais lire/écrire `subject_keys` directement ; ne pas réimplémenter le chaînage d'audit.
+- **C3.** Tests unitaires sans pile dès maintenant ; tests de bout en bout dès que A2 est fait.
+- **C4.** Tenir `PREUVES.md` et `README.md` à jour ; pendant l'essai de charge, consigner
+  commandes, durées et mesures.
+
+**daibbar (Claude) — valider la Partie 3, puis la Partie 4**
+- **D0.** `docker logout && docker logout quay.io` sur la VM.
+- **D1.** Dès A2 : tests unitaires sur la VM, puis un lot du générateur passé dans `store_batch` ;
+  vérifier directement en base et dans les 3 MinIO (events, objets N1/N2/N3, manifeste Merkle,
+  `custody`, refus d'écrasement sur N2/N3).
+- **D2.** Fusionner `daibbar` dans `main` dès que D1 passe, et l'écrire ici (débloque A3 et C2).
+- **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
+- **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
