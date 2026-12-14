@@ -32,9 +32,10 @@ async def append_audit_entry(
 ) -> str:
     """Ajoute une ligne chaînée à `audit_log` et renvoie son `current_hash`.
 
-    `FOR UPDATE` sur la dernière ligne sérialise l'écriture de la tête de
-    chaîne (comme pour `custody`) : deux appels concurrents ne peuvent pas
-    produire deux lignes avec le même `previous_hash`.
+    Un verrou consultatif de transaction sérialise la prise de tête de chaîne
+    (comme pour `custody`) : deux appels concurrents ne peuvent pas produire
+    deux lignes avec le même `previous_hash`. (`SELECT ... LIMIT 1 FOR UPDATE`
+    ne suffit pas : après l'attente, Postgres renvoie l'ancienne dernière ligne.)
     """
     details = details or {}
     payload = {
@@ -49,8 +50,9 @@ async def append_audit_entry(
 
     async with app.state.db.connection() as conn:
         async with conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext('hk2026:audit_head'))")
             cur = await conn.execute(
-                "SELECT current_hash FROM audit_log ORDER BY seq DESC LIMIT 1 FOR UPDATE"
+                "SELECT current_hash FROM audit_log ORDER BY seq DESC LIMIT 1"
             )
             row = await cur.fetchone()
             previous_hash = row[0] if row else hklib.GENESIS_HASH
@@ -61,6 +63,9 @@ async def append_audit_entry(
                 (action, role, case_id, reason, result, json.dumps(details, ensure_ascii=False),
                  previous_hash, current_hash),
             )
+    m = getattr(app.state, "metrics", None)
+    if m is not None:
+        m.audit_entries.labels(action=action, result=result).inc()
     return current_hash
 
 
