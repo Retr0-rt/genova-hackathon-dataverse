@@ -51,7 +51,7 @@ Sur `main` à `ebe674b`, après `git pull --ff-only origin main`, les neuf image
 - `python3 -B KIT/validator-public/validate.py --self-test` — PASS (16 contrôles du KIT).
   Ces résultats ne prouvent ni la persistance réelle ni les performances HTTP.
 
-### Essai à exécuter après D2 et annonce du créneau
+### Essai A4 réservé le 14/12 de 19 h 15 à 19 h 45 (Casablanca)
 
 Depuis un client avec le générateur du KIT et la clé de développement autorisée,
 utiliser une graine différente par passage et le port API de la pile partagée.
@@ -61,8 +61,14 @@ python3 KIT/generator-dev/hk2026_generator.py load --url "$API_URL/ingest/batch"
   --rate 15000 --duration 30 --batch-size 500 --difficulty 8 --seed "$(date +%s)"
 ```
 
-Relever les codes HTTP, le débit, le p99 client, le p99 serveur de
-`hk_ingestion_seconds`, la disponibilité de `/health` et le retard de chaque réplique.
+La fenêtre d’envoi de 30 s vise 900 lots, soit 450 000 événements. Le générateur
+prépare les lots avant l’envoi. Aligner la collecte C4 sur les envois effectifs et
+garder le créneau sans redéploiement. Airkha relève `status_counts` (0 signale
+une erreur de transport), `achieved_events_per_second` et `client_latency_ms.p99`
+dans la sortie JSON. Consigner ces champs sans l’URL privée de la VM.
+Cherif relève le p99 serveur de `hk_ingestion_seconds` sur la même période
+(cible ≤ 50 ms) et daibbar vérifie le retard de chaque réplique.
+Vérifier également la disponibilité de `/health` pendant les envois.
 
 ### Vérifications de bout en bout
 
