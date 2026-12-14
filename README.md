@@ -1,7 +1,7 @@
 # Équipe genova — Chronique de confiance
 
-> Ce dossier a été créé à partir du socle de l'organisation. Remplacez chaque « TODO » avant la remise :
-> `preflight-submission.py --stage final` refuse un dossier qui en contient encore.
+> Branche de développement : les tests unitaires ne constituent pas une validation de la
+> pile partagée sur OCI. Les preuves de bout en bout restent dans `PREUVES.md`.
 
 > **Pour les agents (Claude, Codex) et les humains** : voir [`AGENTS.md`](AGENTS.md) — qui fait
 > quoi, l'état d'avancement par partie, les conventions de branche. À lire avant toute modification,
@@ -16,25 +16,35 @@ docker compose down                    # arrêter (les données restent)
 docker compose down -v                 # tout effacer
 ```
 
-TODO : autres commandes nécessaires (aucune intervention manuelle ne doit être requise au démarrage).
+Les images `hk2026/*` doivent déjà être chargées et les variables officielles injectées
+via `.env` en développement ou par le jury. Les dépendances de l'image API proviennent
+de `vendor/wheels/`. Sur la VM partagée, coordonner tout démarrage/redéploiement avec
+airkha ; la commande `down -v` est réservée à un environnement jetable de test.
 
 ## Notre architecture
 
-TODO : 5 à 10 lignes. Ce qui se passe entre la réception d'un lot et son archivage ; les services ajoutés ; les tâches de fond.
+FastAPI utilise le pool asynchrone psycopg et les trois clients MinIO du socle.
+`storage.py` nettoie et chiffre les logs, écrit l'index Hot et les archives, puis tient
+la chaîne de garde. `integrity.py` vérifie les archives et rattrape les copies manquantes.
+`audit.py` est l'unique implémentation du journal chaîné partagé entre intégrité et
+vie privée. Les quatre routes de la Partie 5 délèguent à `forensics.py`, qui applique
+l'instance unique de `ForensicAccessPolicy`, exige un audit avant réponse et accède
+aux données par les fonctions de `storage.py`. Prometheus et Grafana observent ces
+composants. La route d'ingestion de cette branche attend encore l'intégration d'airkha.
 
 ## Nos choix de vie privée
 
-La politique d'accès est implémentée dans `api/app/access.py`. Elle est testable sans
-la base ni les archives ; son raccordement aux routes et au module d'audit partagé
-reste à réaliser. Aucun résultat de recherche ne doit être rendu avant audit durable.
+La politique d'accès est implémentée dans `api/app/access.py` et raccordée aux quatre
+routes HTTP via `api/app/forensics.py`. Les décisions passent par l'audit partagé avant
+la réponse. Si cet audit échoue, la route renvoie `503` sans exposer de données.
 
 - Recherche : rôle `investigator`, dossier non vide et justification de 20 à 300
   caractères (après retrait des espaces extérieurs). Sans approbations, le plan d'accès
   impose un résultat masqué. Une approbation isolée ou incorrecte est refusée ; les deux
-  secrets configurés sont nécessaires pour autoriser un futur déchiffrement.
+  secrets configurés sont nécessaires pour autoriser le déchiffrement.
 - Effacement : jeton Bearer du jury et les deux approbations sont nécessaires. La
-  politique n'effectue pas elle-même la destruction de clé : elle sera raccordée à
-  `storage.destroy_subject_key`. Un secret de configuration absent ne peut jamais
+  politique autorise le contrôleur à appeler `storage.destroy_subject_key`, sans
+  réécrire l'effacement ni modifier les archives. Un secret de configuration absent ne peut jamais
   autoriser une requête vide par accident.
 - Export : 100 résultats maximum par page et profondeur maximale de 1 000 résultats.
   Un budget supplémentaire réserve au plus **1 000 lignes demandées par fenêtre glissante
@@ -53,25 +63,65 @@ reste à réaliser. Aucun résultat de recherche ne doit être rendu avant audit
   motif et de la requête, sans recopier ces entrées libres ni les secrets d'approbation.
 
 Le nettoyage des logs et le chiffrement par sujet relèvent du pipeline de la Partie 3.
-Le code de daibbar (`ee58e7b`) est intégré sur cette branche pour préparer le raccordement ;
-ses interfaces sont décrites dans `AGENTS.md` et sa validation de bout en bout reste ouverte.
+Le code de daibbar et ses corrections (`a31f156`, fusion `019a656`) sont intégrés sur
+cette branche ; leur validation de bout en bout reste ouverte.
+
+## Routes Partie 5
+
+| Route | Comportement |
+|---|---|
+| `GET /forensics/search?q=...&page=1&limit=100` | Recherche masquée par défaut, preuve Merkle recalculée et garde vérifiée ; déchiffrement avec deux approbations |
+| `POST /privacy/erase/{subject_id}` | Bearer du jury + deux approbations ; destruction via `storage`, puis preuve d'effacement dans l'audit |
+| `GET /privacy/status/{subject_id}` | Réponse minimale `{"erased": true/false}` ; sujet actif et inconnu indiscernables ; requête auditée |
+| `GET /audit/access?page=1&limit=100` | Rôle `investigator`, filtres `action`, `result`, `case_id` ; pagination et état réel de la chaîne |
+
+La réponse de recherche réussie respecte `KIT/contracts/forensic-proof.schema.json`.
+Le premier résultat apparaît à la racine, et `results` contient les documents de la
+page, chacun conforme au même schéma. `page_size` est un alias de `limit`.
+Une recherche vide reçoit `404`. Une preuve absente (`get_merkle_proof` renvoie `None`)
+reçoit `503 proof_unavailable` ; une preuve invalide reçoit `409`. Aucun hash ni preuve
+n'est inventé. La lecture des archives privilégie N2/N3, vérifie les octets contre
+`custody`, puis déchiffre seulement avec la clé active du sujet. Après effacement, le
+contenu renvoyé est `[ERASED]`, même avec les approbations.
 
 ## Nos choix techniques
 
-TODO : 2 ou 3 choix argumentés (avec une mesure si possible) et les alternatives écartées.
+Les contrôleurs réutilisent l'audit chaîné et les primitives cryptographiques du kit.
+Les filtres SQL sont paramétrés, et les quatre routes n'accèdent jamais directement
+à `subject_keys`. Une seule politique dans `app.state` conserve le budget d'export
+entre les requêtes. Le cache éventuel de lecture d'archive est limité à la requête et
+aux objets encore chiffrés ; aucune clé de données n'est mise en cache dans le service.
+
+La recherche borne ses accès aux preuves à une seconde et chaque écriture d'audit à
+350 ms ; une indisponibilité renvoie une erreur auditée au lieu d'un résultat incomplet.
+La cible de deux secondes doit encore être mesurée sur OCI.
+
+## Tests unitaires
+
+Installer les dépendances applicatives pour le poste de développement et disposer de
+`pytest`, `httpx` et `jsonschema`, puis lancer `python -m pytest api/tests -q`.
+Sur le poste Windows de cherif : `.venv/Scripts/python.exe -m pytest api/tests -q`.
+Résultat C2 : **114 passed**, avec les vraies routes FastAPI et les services SQL/MinIO
+simulés. Le schéma officiel est validé par JSON Schema 2020-12. Aucun test sur la pile
+OCI n'a été lancé pour ce raccordement, conformément à l'attente d'A1.
 
 ## Limites connues
 
-Les routes d'ingestion, d'intégrité et de Partie 5 répondent encore `501`.
-`/storage/status` est raccordé au module de daibbar. La politique de la Partie 5 n'est pas encore
-raccordée aux contrôleurs HTTP : il reste à intégrer l'audit partagé de daibbar, la
-recherche réelle, les preuves et la destruction de clé. Aucun test de bout en bout sur
-OCI ni test de charge n'est déclaré réussi par cette contribution.
+Seule la route d'ingestion répond encore `501` sur cette branche avant intégration
+du travail d'airkha. Les routes de stockage, d'intégrité et de Partie 5 sont raccordées.
+Aucun test de bout en bout sur OCI ni test de charge n'est déclaré réussi par cette
+contribution ; les transactions réelles doivent être vérifiées après A1.
 
-La revue du stockage importé a relevé des écritures MinIO précédant la détection finale
-du rejeu, un appel `executemany` à déplacer sur un curseur async, et des risques sur les
-têtes de chaîne concurrentes. Ces points sont signalés à daibbar dans `AGENTS.md` ;
-le résultat des tests unitaires ne constitue pas une validation de ces transactions.
+Les trois défauts de stockage/audit signalés à daibbar ont été corrigés dans `a31f156`
+et cette version est fusionnée ici. Les tests unitaires ne remplacent pas la validation
+concurrente sur PostgreSQL et MinIO.
+
+L'index de recherche dépend actuellement des événements Hot (rétention 24 h). Une
+recherche historique après expiration nécessite encore un index d'archives adapté.
+L'effacement et l'audit final utilisent deux transactions distinctes dans les fonctions
+partagées : une panne après destruction renvoie `503`, sans prétendre que la preuve
+finale a été enregistrée. Répéter l'opération est idempotent et permet de réenregistrer
+sa preuve une fois l'audit disponible.
 
 Le budget d'export actuel est en mémoire, par processus : le déploiement Uvicorn à un
 seul processus fourni par le socle convient à cette première version. Il faut un budget
@@ -80,10 +130,11 @@ les réservations. Plusieurs utilisateurs derrière une même IP partagent le qu
 
 ## Outils d'assistance et licences
 
-OpenAI Codex est utilisé pour la politique d'accès, ses tests, la documentation et les
+OpenAI Codex est utilisé pour les contrôleurs Partie 5, la politique d'accès, leurs tests, la documentation et les
 contrôles de cohérence. Claude participe à la coordination et aux contributions de
 daibbar (voir l'historique Git). L'équipe reste responsable du code généré.
 
-La politique d'accès ajoute uniquement du code utilisant la bibliothèque standard
-Python et `hklib` fourni par l'organisation ; aucune dépendance supplémentaire n'a été
-introduite. Les licences des autres composants restent à inventorier pour le rendu final.
+La Partie 5 réutilise FastAPI, la bibliothèque standard et les fonctions cryptographiques
+déjà fournies ; aucune dépendance d'exécution supplémentaire n'a été introduite.
+Les tests utilisent `pytest`, `httpx` et `jsonschema` sur le poste de développement.
+Les licences des composants restent à inventorier pour le rendu final.

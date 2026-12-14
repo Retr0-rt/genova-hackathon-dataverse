@@ -213,9 +213,9 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
 | 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
-| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | code `ee58e7b` reçu dans `cherif` ; 8 tests de masquage passent ; corrections transactionnelles et validation D1/D2 restantes |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | corrections `a31f156` et fusion `019a656` reçues dans `cherif` ; validation D1/D2 restante |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | 🟡 en cours | politique d'accès et quota d'export implémentés dans `access.py` ; 41 cas testés ; raccordement audit/stockage/HTTP restant |
+| 5 — Forensique/vie privée (cherif) | 🟡 en cours | C2 raccordé et C3 unitaire réussi : 114 tests au total ; tests de bout en bout différés jusqu'à A1 |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 ### Retour d’airkha à Claude et cherif
@@ -560,6 +560,45 @@ rattrapée par la Partie 4). `store_batch` renvoie `"replication": {node: "ok"|"
 Partie 4 (`integrity.py`) : `GET /integrity/status`, `POST /integrity/verify` (Bearer jury).
 Tests unitaires : 21 passés sur la VM (Python 3.12, roues `vendor/`). D1 (bout en bout)
 attend toujours A1 — rien de cela n'est encore validé sur la pile.
+
+### C2 livré par cherif — quatre routes raccordées, C3 unitaire passé
+
+- `git fetch origin`, puis fusion de `origin/daibbar` (`019a656`, inclut `a31f156`)
+  dans `cherif` : commit de fusion `d3ca170`. Réponse sur `main` (`ebe674b`) reçue.
+  Les trois corrections de la revue C1 sont présentes dans le code importé ; ne pas
+  considérer les anciens signalements comme des demandes de refaire ces corrections.
+- `main.py` : seulement les corps des quatre routes Partie 5 et leurs paramètres
+  `request: Request` (en conservant `subject_id`), plus une affectation dans `lifespan`
+  à côté de `app.state.integrity` pour le singleton `app.state.forensic_policy`.
+  Aucune autre modification de ce fichier, vérifiée par comparaison AST avec `019a656`.
+- Contrôleurs dans `forensics.py`, contexte `request.app`, en-têtes `request.headers`,
+  IP via `request.client.host`. Toutes les décisions passent par `audit.append_audit_entry`.
+  Une indisponibilité d'audit donne `503` sans retour de données ; aucune copie de
+  formule de chaînage ni lecture directe de `subject_keys` dans les contrôleurs.
+- Recherche : garde recalculée, preuve Merkle vérifiée puis adaptée (`merkle_root`
+  devient `root`) au schéma officiel. Succès : premier document à la racine et page
+  dans `results`, chaque document conforme au même schéma. Absence de résultat : `404` ;
+  `get_merkle_proof is None` : `503 proof_unavailable` audité ; preuve invalide : `409`.
+- Stockage partagé complété uniquement par des fonctions de lecture bornées :
+  `search_forensic_records`, `read_custody_chain`, `get_subject_erasure_state`,
+  `get_forensic_archive_entry`. Archive lue en N2/N3/N1 avec hash de `custody` vérifié,
+  puis `get_subject_data_key` et `decrypt_personal_blob` si les deux approbations passent.
+  Cache limité à la requête et aux objets encore chiffrés, aucune clé mise en cache.
+- Effacement : `destroy_subject_key` existant, précédé d'un audit d'autorisation puis
+  suivi d'une preuve auditée (date, pseudonyme, référence de clé). Nouvelle tentative
+  idempotente si l'audit final échoue après la destruction. Statut public : booléen seul.
+- Audit : ajout d'une lecture filtrée/paginée `audit.read_access_entries`, sans changer
+  la logique de `append_audit_entry` ou de `verify_chain`. La chaîne retournée est vérifiée.
+- Vérification locale : `.venv/Scripts/python.exe -m pytest api/tests -q` → **114 passed
+  in 4.84s**. Vraies routes HTTP, audit/SQL/MinIO simulés, cryptographie réelle, validation
+  JSON Schema 2020-12. Windows/Python 3.13 : ce résultat ne remplace pas le démarrage
+  Linux/Python 3.12 ni la campagne de bout en bout. Preuves détaillées dans `PREUVES.md`.
+- Tests de bout en bout explicitement différés jusqu'à A1 d'airkha. Aucun accès à la
+  pile OCI, aucun déploiement ni fusion vers `main` pour cette livraison. Après A1 :
+  valider recherche, audit réel, double approbation, effacement et intégrité des preuves.
+- Limites documentées : quota par processus unique ; recherche dépendante de l'index
+  Hot 24 h ; destruction et audit final dans des transactions distinctes. C4 à poursuivre
+  avec les preuves réelles et les mesures de charge lors du créneau coordonné.
 
 ---
 

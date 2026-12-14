@@ -219,6 +219,7 @@ async def lifespan(app: FastAPI):
     app.state.metrics = metrics
     app.state.node_up = {node: True for node in NODES}
     app.state.integrity = integrity.IntegrityState()
+    app.state.forensic_policy = __import__("app.access", fromlist=["ForensicAccessPolicy"]).ForensicAccessPolicy(settings)
     _init_label_sets()
     watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app)),
                 asyncio.create_task(integrity.integrity_loop(app))]
@@ -295,20 +296,24 @@ async def integrity_verify(request: Request):
 
 
 @app.get("/forensics/search")
-async def forensics_search():
-    return todo("partie 5")
+async def forensics_search(request: Request):
+    from .forensics import search
+    return await search(request)
 
 
 @app.post("/privacy/erase/{subject_id}")
-async def privacy_erase(subject_id: str):
-    return todo("partie 5")
+async def privacy_erase(subject_id: str, request: Request):
+    from .forensics import erase
+    return await erase(request, subject_id)
 
 
 @app.get("/privacy/status/{subject_id}")
-async def privacy_status(subject_id: str):
-    return todo("partie 5")
+async def privacy_status(subject_id: str, request: Request):
+    from .forensics import privacy_status as read_status
+    return await read_status(request, subject_id)
 
 
 @app.get("/audit/access")
-async def audit_access():
-    return todo("partie 5")
+async def audit_access(request: Request):
+    from .forensics import access_log
+    return await access_log(request)

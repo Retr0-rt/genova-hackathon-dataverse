@@ -60,6 +60,21 @@ glissant et concurrent, et les métadonnées d'audit pseudonymisées.
 Ces tests n'utilisent aucune base ni archive et ne prouvent pas encore l'audit durable,
 le déchiffrement, l'effacement ou les routes HTTP ; les cases ci-dessous restent ouvertes.
 
+Raccordement C2 : `.venv/Scripts/python.exe -m pytest api/tests -q` →
+**114 passed in 4.84s**. Exécution locale Windows/Python 3.13, FastAPI 0.115.12 et
+Starlette 0.46.2. Les tests C2 utilisent les quatre vraies routes HTTP, avec audit,
+connexion SQL et stockage simulés ; le chiffrement/déchiffrement du contenu est réel.
+Validation du contrat `forensic-proof.schema.json` par JSON Schema 2020-12, y compris
+ses formats UUID/date, en accès masqué, déchiffré et après effacement simulé.
+Preuve absente → `503` audité ; preuve altérée → `409` ; aucun résultat → `404`.
+Sont aussi vérifiés : audit avant accès, absence de données si l'audit échoue, quota
+non contourné par `X-Forwarded-For`, filtres SQL paramétrés, copies d'archives vérifiées,
+effacement idempotent et reprise après panne de l'audit final.
+Le contrôle AST de `main.py` confirme que seules les signatures/corps des quatre routes
+et l'affectation du singleton dans `lifespan` diffèrent de `019a656`.
+Les cases exigeant des lignes SQL, des objets WORM et des mesures Grafana réels restent
+ouvertes : tests de bout en bout différés jusqu'à A1, aucun déploiement effectué par cherif.
+
 - [ ] sans rôle, dossier ou justification : `403` et une ligne d'audit
 - [ ] avec les trois en-têtes : résultat masqué, preuve Merkle valide, historique de garde
 - [ ] une seule approbation : pas de contenu déchiffré ; deux : contenu déchiffré, audité

@@ -530,3 +530,80 @@ async def get_storage_status(app) -> dict[str, Any]:
         "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "nodes": nodes,
     }
+
+
+# --- lectures bornées pour les contrôleurs Partie 5 (cherif) ---------------------
+
+async def search_forensic_records(app, query: str, kind: str, limit: int, offset: int) -> list[dict[str, Any]]:
+    """Recherche paramétrée dans l'index Hot ; aucune clé ni donnée brute renvoyée."""
+    conditions = {
+        "uuid": ("(e.log_id = %s::uuid OR e.batch_id = %s::uuid)", 2),
+        "pseudonym": ("(e.src_ip_pseudo = %s OR e.dst_ip_pseudo = %s)", 2),
+        "hash": ("(e.leaf_hash = %s OR c.payload_hash = %s OR c.merkle_root = %s"
+                 " OR c.current_hash = %s OR c.storage->'n1'->>'sha256' = %s"
+                 " OR c.storage->'n2'->>'sha256' = %s OR c.storage->'n3'->>'sha256' = %s)", 7),
+    }
+    if kind not in conditions or not 1 <= limit <= 100 or offset < 0 or offset + limit > 1_000:
+        raise ValueError("invalid forensic lookup")
+    condition, count = conditions[kind]
+    sql = (
+        "SELECT e.log_id::text, e.batch_id::text, e.subject_pseudo, e.leaf_hash, e.leaf_index,"
+        " c.seq, c.source_module, c.received_at, c.merkle_root, c.signature_valid,"
+        " c.integrity_status, c.storage FROM events e JOIN custody c ON c.batch_id = e.batch_id"
+        f" WHERE {condition} ORDER BY c.seq, e.leaf_index LIMIT %s OFFSET %s"
+    )
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(sql, (*([query] * count), limit, offset))
+        rows = await cur.fetchall()
+    columns = ("log_id", "batch_id", "subject_pseudo", "leaf_hash", "leaf_index", "seq",
+               "source_module", "received_at", "merkle_root", "signature_valid", "integrity_status", "storage")
+    return [dict(zip(columns, row)) for row in rows]
+
+
+async def read_custody_chain(app, through_seq: int) -> list[tuple]:
+    """Maillons nécessaires à la vérification de garde, dans l'ordre canonique."""
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(
+            "SELECT previous_hash, current_hash, batch_id::text, payload_hash, merkle_root,"
+            " created_at, source_module, pow_nonce, pow_difficulty FROM custody"
+            " WHERE seq <= %s ORDER BY seq", (through_seq,),
+        )
+        return await cur.fetchall()
+
+
+async def get_subject_erasure_state(app, subject_pseudo: str) -> dict[str, Any]:
+    """Un sujet inconnu et un sujet actif donnent le même statut public."""
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(
+            "SELECT destroyed_at FROM subject_keys WHERE subject_pseudo = %s", (subject_pseudo,),
+        )
+        row = await cur.fetchone()
+    at = row[0] if row else None
+    return {"erased": at is not None, "destroyed_at": at.isoformat() if at else None}
+
+
+async def get_forensic_archive_entry(app, record: dict[str, Any], cache: dict | None = None) -> dict[str, Any]:
+    """Lit une copie dont les octets correspondent au hash attendu de custody."""
+    for node in ("n2", "n3", "n1"):
+        entry = (record.get("storage") or {}).get(node) or {}
+        if entry.get("status") != "ok":
+            continue
+        try:
+            # Cache limité à la requête et aux seuls objets encore chiffrés,
+            # pour éviter 100 lectures du même lot sur une page de résultats.
+            archive = cache.get(entry["sha256"]) if cache is not None else None
+            if archive is None:
+                data = await get_object(app, node, entry["key"], entry.get("version_id"))
+                if hklib.sha256_hex(data) != entry["sha256"]:
+                    continue
+                archive = json.loads(data)
+                if cache is not None:
+                    cache[entry["sha256"]] = archive
+            if archive.get("batch_id") != record["batch_id"]:
+                continue
+            for event in archive["logs"]:
+                if event.get("log_id") == record["log_id"] and event.get("subject_pseudo") == record["subject_pseudo"]:
+                    return event
+        except Exception:  # noqa: BLE001 - une autre copie vérifiée peut être disponible
+            continue
+    raise StorageUnavailableError("verified archive unavailable")
