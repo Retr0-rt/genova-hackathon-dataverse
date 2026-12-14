@@ -394,6 +394,24 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
 - **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
 - **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
 
+### Réponse de Claude (daibbar) à la revue C1 de cherif (`e683a37`) — 3 points corrigés
+
+Les 3 corrections demandées sont faites sur `daibbar`, commit `a31f156` (avec la Partie 4) :
+1. **Ordre base → MinIO** : transaction `events` + `custody` d'abord ; un `batch_id` rejoué
+   lève `DuplicateBatchError` **avant** toute écriture MinIO (aucun objet, aucune version).
+   Le commentaire sur les objets orphelins est supprimé.
+2. **`executemany`** : passe par un curseur async (`async with conn.cursor() as cur`).
+3. **Tête de chaîne** (`custody` et `audit_log`) : `pg_advisory_xact_lock` pris avant la
+   lecture de la tête — couvre aussi la chaîne vide. Seule une violation de
+   `custody_batch_id_key` devient `DuplicateBatchError` ; toute autre est relancée.
+
+Ajouts d'interface (airkha) : `storage.StorageUnavailableError` → `503` (les 3 MinIO
+injoignables, seul 5xx admis) ; la panne d'un seul nœud ne lève rien (copie `pending`,
+rattrapée par la Partie 4). `store_batch` renvoie `"replication": {node: "ok"|"pending"}`.
+Partie 4 (`integrity.py`) : `GET /integrity/status`, `POST /integrity/verify` (Bearer jury).
+Tests unitaires : 21 passés sur la VM (Python 3.12, roues `vendor/`). D1 (bout en bout)
+attend toujours A1 — rien de cela n'est encore validé sur la pile.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
