@@ -140,9 +140,9 @@ second corps sur la même route et obtenu un 202 et un 409.
 
 - [ ] un octet modifié dans un objet N1 : incident en moins de 15 s — *détecté en un passage de 0,11 s, intervalle 10 s (D1, passage appelé directement) ; à confirmer avec la boucle de l'API déployée*
 - [x] objet N1 réparé depuis N2 sans action humaine ; incident clos dans l'audit — *N1 identique octet pour octet à la version N2 enregistrée ; incident `restored` ; audit `integrity_incident` puis `restore/success` (D1)*
-- [ ] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *simulé (N2 marqué indisponible) : lot accepté en 41 ms, N2 `pending` (D1) ; `docker compose stop cold-n2` réel à faire*
-- [ ] N2 relancé : objets manquants rattrapés en moins de 2 min — *simulé : copie N2 recopiée et vérifiée au passage suivant (D1) ; essai réel à faire*
-- [ ] âge de la dernière vérification sous 15 s
+- [x] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *essai réel 14/12 18:52–18:55 (heure VM = Casablanca) sur `d4f5cd5` : 200/200 lots signés acceptés en 202 pendant la panne, aucun 5xx ; `hk_storage_healthy{node="n2"}` à 0 dès le retour de `docker compose stop` ; `/health` = `degraded`, n2 `unhealthy`. Lecture Grafana non chronométrée séparément (Prometheus non publié sur l'hôte)*
+- [x] N2 relancé : objets manquants rattrapés en moins de 2 min — *essai réel : 200 copies N2 en attente → 0 en **16 s** après `docker compose start cold-n2`, recopiées et relues (SHA-256) ; 0 écriture N2 échouée ; `hk_chain_valid` custody et audit = 1 ; `/health` healthy*
+- [x] âge de la dernière vérification sous 15 s — *API déployée : `/integrity/status` → âge 3,7 s, passage de 0,04 s, intervalle 10 s*
 - [ ] tableaux de bord C et F : toutes les cases de la lecture simple alimentées pendant ces essais
 
 ### D1 — Parties 3 et 4 contre la vraie pile (14/12, 17 h 02 UTC) : 61/61 contrôles
