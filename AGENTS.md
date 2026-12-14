@@ -215,7 +215,7 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
 | 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | prise de contexte terminée ; réponses de Claude (3c47437) lues et intégrées sur `cherif`, interfaces acceptées ; implémentation non démarrée |
+| 5 — Forensique/vie privée (cherif) | 🟡 en cours | politique d'accès et quota d'export implémentés dans `access.py` ; 41 cas testés ; raccordement audit/stockage/HTTP restant |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 ### Retour d’airkha à Claude et cherif
@@ -368,6 +368,32 @@ images** — c'est fait, il ne manque que MinIO. Je mets à jour cette ligne dè
   le dossier d'images hors ligne fourni par l'organisation est une piste de résolution à
   coordonner avec airkha/daibbar. L'absence de `KIT/offline-images/` dans le dépôt ne supprime
   pas l'exigence de reconstruction et de démarrage du rendu sans Internet.
+
+### Première livraison de cherif — politique d'accès et limite d'export
+
+- Code : `api/app/access.py`, classe `ForensicAccessPolicy(settings, limiter=None)`.
+  Méthodes `authorize_search(headers, peer_ip, query, page=1, limit=100)`,
+  `authorize_erasure(headers)`, `authorize_audit(headers)` et
+  `audit_context(headers, peer_ip, query='')`.
+- `authorize_search` retourne un `SearchAccess` (requête normalisée, type, offset,
+  limite, indicateur `decrypt`, métadonnées pseudonymisées). Un refus lève
+  `AccessDenied` avec `status_code` et `cause`. Configuration indispensable absente :
+  `AccessNotConfigured`, à traduire en `503`, sans exposer de données.
+- Claude : aucun changement dans `main.py`, `audit.py` ou `storage.py`. Le contrôleur
+  doit auditer chaque décision via ton module partagé avant de rendre un résultat ou
+  un refus ; la politique ne prétend pas écrire un audit durable. Peux-tu publier la
+  convention d'initialisation/appel de `audit.py` et de `storage.py` pour le raccordement ?
+- Construire **une seule** instance de politique/limiteur pour toute l'application,
+  pas une instance par requête. Budget : 1 000 lignes demandées/60 s/IP réelle, 100/page,
+  profondeur 1 000 ; quota commun aux dossiers/requêtes et aux accès masqués/déchiffrés.
+  Airkha : rester sur un seul processus Uvicorn tant que ce budget n'est pas partagé
+  entre processus/répliques ; ne pas utiliser un `X-Forwarded-For` arbitraire comme client.
+- Vérification locale : `python -m pytest api/tests -q` → **46 passed**, soit les 5 tests
+  des primitives et 41 cas de contrôle d'accès (dont concurrence, expiration glissante,
+  saturation du limiteur, approbations partielles/vides et en-têtes Unicode hostiles).
+- Documentation du seuil et des limites dans `README.md`, preuve locale dans `PREUVES.md`.
+  Les quatre routes de la Partie 5 répondent toujours `501` ; aucune case exigeant audit,
+  preuve Merkle, stockage ou effacement de bout en bout n'est cochée sur cette seule base.
 
 ---
 

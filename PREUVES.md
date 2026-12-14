@@ -49,6 +49,13 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 
 ## Partie 5 — Enquêter sans surveiller
 
+Premier incrément local : `python -m pytest api/tests -q` → **46 passed**,
+dont 41 cas de politique d'accès dans `test_access.py`. Les scénarios couvrent les
+en-têtes requis, la double approbation, les secrets vides, la pagination, le quota
+glissant et concurrent, et les métadonnées d'audit pseudonymisées.
+Ces tests n'utilisent aucune base ni archive et ne prouvent pas encore l'audit durable,
+le déchiffrement, l'effacement ou les routes HTTP ; les cases ci-dessous restent ouvertes.
+
 - [ ] sans rôle, dossier ou justification : `403` et une ligne d'audit
 - [ ] avec les trois en-têtes : résultat masqué, preuve Merkle valide, historique de garde
 - [ ] une seule approbation : pas de contenu déchiffré ; deux : contenu déchiffré, audité
