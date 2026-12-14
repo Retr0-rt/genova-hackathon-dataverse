@@ -8,6 +8,7 @@ fois sur l'échantillon correspondant, pour `hk_secret_redactions_total{kind}`.
 Depuis votre dossier d'équipe : python -m pytest api/tests -q
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -54,3 +55,29 @@ def test_multiple_secrets_in_one_event_all_redacted() -> None:
     masked, counts = redact_secrets(text)
     assert "HKDEV" not in masked
     assert counts == {"token": 1, "password": 1, "cookie": 1}
+
+
+def _official_detector():
+    """Motif du détecteur officiel du kit, lu tel quel dans `postgres-queries.yaml`
+    (PostgreSQL `~*` = insensible à la casse ; la syntaxe utilisée est compatible avec `re`)."""
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / "monitoring/exporters/postgres-queries.yaml"
+    if not path.exists():
+        pytest.skip("monitoring/ absent de cette copie")
+    match = re.search(r"content_masked ~\* '([^']+)'", path.read_text(encoding="utf-8"))
+    assert match, "motif du détecteur introuvable"
+    return re.compile(match.group(1), re.IGNORECASE)
+
+
+@pytest.mark.parametrize("template", SECRET_LEAK_TEMPLATES)
+def test_masked_output_never_triggers_official_detector(template: str) -> None:
+    """Notre marqueur ne doit pas être pris pour un secret (faux positif du tableau G)."""
+    detector = _official_detector()
+    masked, _ = redact_secrets(template.format(n=1234))
+    assert not detector.search(masked), f"faux positif du détecteur officiel : {masked!r}"
+    assert "[REDACTED:" in masked
+
+
+def test_official_detector_still_catches_a_real_leak() -> None:
+    """Garde-fou : le test ci-dessus n'est pas vide de sens, le détecteur voit bien un vrai secret."""
+    assert _official_detector().search("password=HKDEV-leak-1")
