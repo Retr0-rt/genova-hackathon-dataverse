@@ -314,3 +314,19 @@ des refus de fraîcheur conformes au contrôle. Ne pas désactiver cette règle 
 faire passer le test. **Aucune case de validation finale de charge n'est cochée.**
 Le faux positif du marqueur `[SECRET:]` est un point de mesure distinct de ces
 limites de débit et de latence. Le gel de déploiement reste respecté jusqu'à 19:45.
+
+### Observation passive C4 — 2026-12-14 19:20 +0100
+
+Rapport : `preuves/C4-20261214-1920.json`. État : `load_observed` ; 298/298 échantillons exploitables. Débit serveur moyen : 3.367 événements/s ; p99 serveur estimé : 2.5 s.
+
+Compteur officiel de secrets suspects (min/max observés) : None. Avant le correctif de marqueur, une valeur positive doit être analysée avec le faux positif connu `[SECRET:]`.
+
+Collecte en lecture seule des métriques, sans lancement de charge ni redéploiement. La commande et le p99 du générateur client doivent être fournis par airkha. Ces observations ne suffisent pas à cocher la validation de charge finale.
+
+### Observation passive C4 — 2026-12-14 19:21 +0100
+
+Rapport : `preuves/C4-20261214-1921.json`. État : `no_ingestion_observed` ; 139/139 échantillons exploitables. Débit serveur moyen : 0.0 événements/s ; p99 serveur estimé : None s.
+
+Compteur officiel de secrets suspects (min/max observés) : [0.0, 1017.0]. Avant le correctif de marqueur, une valeur positive doit être analysée avec le faux positif connu `[SECRET:]`.
+
+Collecte en lecture seule des métriques, sans lancement de charge ni redéploiement. La commande et le p99 du générateur client doivent être fournis par airkha. Ces observations ne suffisent pas à cocher la validation de charge finale.
