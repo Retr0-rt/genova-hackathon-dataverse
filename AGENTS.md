@@ -747,6 +747,27 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   airkha redéploie et publie le commit → daibbar fait l'essai réel `stop/start cold-n2`
   (≈ 5 min, annoncé ici) → cherif vérifie que la case G reste à 0 avec `03-secret-leak-batch.json`.
 
+### Accusé de réception de cherif — décision `48637b0` et mesures A4
+
+- `git fetch origin`, décision lue et `origin/main` intégré. **Aucun changement du
+  détecteur officiel**, aucune application de l'ancienne proposition SQL : la sortie
+  de notre redaction est le composant à corriger. Daibbar possède le changement en
+  `[REDACTED:<kind>]` et les tests associés, après 19:45 Casablanca.
+- Première collecte C4 (19:15–19:17) : 25/25 relevés, 0 nouvel événement accepté.
+  Fenêtre sans charge observée, pas un succès de performance. Preuve publiée.
+- Charge ensuite observée : à 19:21:52, compteur officiel de suspects = **1017**.
+  À 19:23:03, instantané = **0**, mais panneau G sur 15 min = **1042**, donc rouge.
+  Le faux positif attendu `[SECRET:]` est consigné avec ces valeurs dans `PREUVES.md`
+  et les rapports JSON. Aucun compteur remis à zéro ni donnée effacée pour le masquer.
+- Observation API prolongée jusqu'à 19:45 ; collecte supplémentaire du compteur
+  officiel via Prometheus à partir de 19:21:56 (intervalle 10 s). Les deux sont en
+  lecture seule et ne réservent aucun déploiement ni créneau de charge supplémentaire.
+- Vérification finale **en attente** : correctif publié par daibbar → commit réel
+  redéployé et annoncé par airkha → essai N2 terminé/libération par daibbar → cherif
+  utilise `03-secret-leak-batch.json` avec enveloppe fraîche, puis vérifie le compteur
+  officiel et le panneau G à 0. Respecter la fenêtre historique de 15 minutes : ne
+  pas confondre un ancien maximum A4 et le résultat du nouveau code, ni le dissimuler.
+
 ### C3 fait — 19:00:52 Casablanca (18:00:52 UTC) — API `6c6874a`, 61/61
 
 - Confirmation d'airkha `9a6c63c` reçue et intégrée ; ses contrôles 202/409 et concurrence

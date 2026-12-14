@@ -23,11 +23,19 @@ try:
     ids = subprocess.check_output(['docker','ps','--filter','label=hk2026.role=gateway','--format','{{.ID}}'], text=True).split()
     if len(ids) != 1:
         raise RuntimeError('gateway_count')
-    code = "from urllib.request import urlopen; print(urlopen('http://127.0.0.1:8080/metrics', timeout=3).read().decode())"
+    code = ("import json\nfrom urllib.request import urlopen\nfrom urllib.parse import urlencode\n"
+            "payload = {'metrics_text':urlopen('http://127.0.0.1:8080/metrics', timeout=3).read().decode()}\n"
+            "try:\n"
+            "    response = urlopen('http://prometheus:9090/api/v1/query?' + urlencode({'query':'hk_db_secret_scan_suspects'}),timeout=3)\n"
+            "    payload['db_result'] = json.loads(response.read())['data']['result']\n"
+            "except Exception as exc:\n"
+            "    payload['db_metric_error'] = type(exc).__name__\n"
+            "print(json.dumps(payload))")
     for index in range(SAMPLE_COUNT):
         started = time.monotonic()
         try:
-            raw = subprocess.check_output(['docker','exec',ids[0],'python','-c',code], text=True, timeout=8)
+            payload = json.loads(subprocess.check_output(['docker','exec',ids[0],'python','-c',code], text=True, timeout=8))
+            raw = payload['metrics_text']
             metrics = {}
             for line in raw.splitlines():
                 if line.startswith(('hk_', 'process_cpu_seconds_total ', 'process_resident_memory_bytes ', 'process_start_time_seconds ')):
@@ -35,7 +43,13 @@ try:
                     number = float(value)
                     if number == number and abs(number) != float('inf'):
                         metrics[key] = number
-            print(json.dumps({'at': datetime.now(timezone.utc).isoformat(), 'metrics': metrics}), flush=True)
+            extra = {}
+            result = payload.get('db_result', [])
+            if len(result) == 1:
+                metrics['hk_db_secret_scan_suspects'] = float(result[0]['value'][1])
+            if 'db_metric_error' in payload:
+                extra['db_metric_error'] = payload['db_metric_error']
+            print(json.dumps({'at': datetime.now(timezone.utc).isoformat(), 'metrics': metrics, **extra}), flush=True)
         except Exception as exc:
             print(json.dumps({'at': datetime.now(timezone.utc).isoformat(), 'error': type(exc).__name__}), flush=True)
         if index + 1 < SAMPLE_COUNT:
@@ -83,6 +97,16 @@ def summary(samples):
                             if key.startswith('hk_http_requests_total{') and re.search(r'code="5[0-9][0-9]"', key))
     result['audit_chain_values'] = sorted({sample['metrics'].get('hk_chain_valid{chain="audit"}') for sample in good
                                          if 'hk_chain_valid{chain="audit"}' in sample['metrics']})
+    suspects = [sample['metrics']['hk_db_secret_scan_suspects'] for sample in good
+                if 'hk_db_secret_scan_suspects' in sample['metrics']]
+    result['secret_suspects_range'] = [min(suspects), max(suspects)] if suspects else None
+    result['active_ingestion_intervals'] = []
+    for a, b in zip(good, good[1:]):
+        elapsed = (datetime.fromisoformat(b['at']) - datetime.fromisoformat(a['at'])).total_seconds()
+        delta = b['metrics'].get('hk_logs_accepted_total', 0) - a['metrics'].get('hk_logs_accepted_total', 0)
+        if elapsed > 0 and delta > 0:
+            result['active_ingestion_intervals'].append({'from':a['at'], 'to':b['at'], 'accepted_events':delta,
+                                                         'events_per_second':round(delta / elapsed, 3)})
     result['state'] = 'api_restarted_or_counter_reset' if changed or accepted < 0 else (
         'load_observed' if accepted > 0 else 'no_ingestion_observed')
     return result
@@ -124,7 +148,7 @@ def main():
         samples.append({'error': type(exc).__name__})
     report = {'stage': 'C4-passive-observation', 'planned_start': args.start, 'started_at': started,
               'finished_at': datetime.now(timezone.utc).isoformat(), 'sample_interval_seconds': args.interval,
-              'remote_command': "docker exec <gateway> python -c <GET localhost:8080/metrics>",
+              'remote_command': "docker exec <gateway> python -c <GET localhost:8080/metrics + Prometheus query hk_db_secret_scan_suspects>",
               'summary': summary(samples), 'samples': samples}
     proofs = args.workspace.resolve() / 'preuves'
     proofs.mkdir(exist_ok=True)
@@ -136,6 +160,8 @@ def main():
             f"{result['usable_samples']}/{result['samples']} échantillons exploitables. "
             f"Débit serveur moyen : {result.get('accepted_events_per_second')} événements/s ; "
             f"p99 serveur estimé : {result.get('server_p99_seconds_estimate')} s.\n\n"
+            f"Compteur officiel de secrets suspects (min/max observés) : {result.get('secret_suspects_range')}. "
+            "Avant le correctif de marqueur, une valeur positive doit être analysée avec le faux positif connu `[SECRET:]`.\n\n"
             "Collecte en lecture seule des métriques, sans lancement de charge ni redéploiement. "
             "La commande et le p99 du générateur client doivent être fournis par airkha. "
             "Ces observations ne suffisent pas à cocher la validation de charge finale.\n")

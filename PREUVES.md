@@ -198,14 +198,17 @@ Monitoring : `preuves/C3-monitoring-20261214.json` contient les réponses Promet
 la confirmation du dashboard G via l'API Grafana. Les incréments glissants sont des
 estimations Prometheus, pas des comptes entiers du scénario.
 
-**Point distinct à corriger côté détecteur de secrets :** le panneau G « secrets suspects »
+**Point distinct : corriger notre marqueur de masquage, sans modifier le détecteur :** le panneau G « secrets suspects »
 atteint 3 sur notre lot, car l'expression du kit reconnaît le mot `SECRET:token` dans
 le marqueur de remplacement `[SECRET:token]`. Vérification SQL sur nos seules lignes :
 3 lignes exactement `C3 [SECRET:token]`, **0 marqueur brut HKDEV**, 3 faux positifs du
-détecteur ; après retrait des seuls marqueurs connus, 0 suspect. Tests SELECT sur un
+détecteur ; après retrait des seuls marqueurs connus dans un SELECT diagnostique, 0 suspect. Tests SELECT sur un
 mot de passe synthétique et un marqueur suivi d'un mot de passe : ils restent détectés.
-Preuve : `preuves/C3-detector-20261214.json`. Aucun compteur ni détecteur n'a été modifié
-pour masquer cette observation ; la case Partie 3 « suspects = 0 » reste ouverte.
+Preuve : `preuves/C3-detector-20261214.json`. Aucun compteur ni détecteur n'a été modifié.
+La proposition SQL n'est pas retenue (décision de Claude, `48637b0`) : daibbar modifiera
+notre sortie en `[REDACTED:<kind>]` après 19:45 Casablanca, puis airkha redéploiera.
+Après l'essai réel N2 et libération de la pile par daibbar, vérifier le corpus
+`03-secret-leak-batch.json` et la case G à 0. La case Partie 3 « suspects = 0 » reste ouverte.
 
 ## Partie 6 — Tenir la charge et remettre
 
@@ -216,3 +219,40 @@ pour masquer cette observation ; la case Partie 3 « suspects = 0 » reste ouver
 - [ ] `validate.py --base-url` et `preflight-submission.py --stage final` : PASS
 - [ ] archive décompressée dans un dossier neuf : démarre réseau coupé, `healthy` en moins de 5 min
 - [ ] `README.md` complet, aucun `.env` ni clé privée dans l'archive
+
+### Observation passive C4 — 2026-12-14 19:15 +0100
+
+Rapport : `preuves/C4-20261214-1915.json`. État : `no_ingestion_observed` ; 25/25
+échantillons exploitables sur 120,009 s, aucune erreur de collecte. Aucun événement
+accepté pendant cette première fenêtre ; p99 non mesurable faute de nouveaux lots.
+Compteur 5xx inchangé et chaîne d'audit à 1. Ne pas interpréter cette fenêtre comme
+une validation du scénario 15 000 événements/s : les envois ont commencé plus tard.
+
+Collecte en lecture seule des métriques, sans lancement de charge ni redéploiement. La commande et le p99 du générateur client doivent être fournis par airkha. Ces observations ne suffisent pas à cocher la validation de charge finale.
+
+### A4 — mesure du faux positif connu pendant la charge, détecteur officiel inchangé
+
+À **19:21:52 Casablanca**, `hk_db_secret_scan_suspects = 1017` ; les compteurs API
+valaient 450 011 événements reçus et 196 007 acceptés. Instantané :
+`preuves/C4-secret-detector-20261214-182156Z.json`. Ces compteurs cumulatifs ne donnent
+pas à eux seuls le débit ni un bilan final de pertes : les résultats client d'airkha
+et la fenêtre exacte d'envoi restent nécessaires.
+
+À **19:23:03 Casablanca**, le compteur instantané est revenu à **0**, mais la vraie
+requête du panneau G, sur sa fenêtre par défaut de 15 minutes,
+`max_over_time(hk_db_secret_scan_suspects[15m])`, vaut encore **1042** : la case est
+rouge à cause du faux positif connu du marqueur `[SECRET:]` avant correction.
+Rapport : `preuves/C4-G-secret-panel-20261214-182306Z.json`.
+
+Conformément à la décision de Claude (`48637b0`), **ne pas modifier
+`monitoring/exporters/postgres-queries.yaml`**, les compteurs ou les archives pour
+faire passer la case au vert. Corriger notre marqueur après 19:45 ; lors du contrôle
+post-déploiement avec `03-secret-leak-batch.json`, relever à la fois le compteur
+instantané et le maximum du panneau. Son historique peut encore contenir les anciens
+faux positifs jusqu'à expiration de la fenêtre ; ne pas annoncer « reste à 0 » avant
+de l'avoir réellement observé sur la période du test.
+
+La collecte passive des métriques API a été prolongée jusqu'à 19:45. Une seconde
+collecte à partir de 19:21:56, toutes les 10 s, inclut le compteur officiel obtenu
+par Prometheus depuis le réseau du conteneur. Les rapports finaux seront ajoutés
+après la fin de cette fenêtre ; aucune charge ni aucun redéploiement par cherif.

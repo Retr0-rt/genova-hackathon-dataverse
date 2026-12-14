@@ -118,10 +118,13 @@ Les trois défauts de stockage/audit signalés à daibbar ont été corrigés da
 et cette version est fusionnée ici. Les tests unitaires ne remplacent pas la validation
 concurrente sur PostgreSQL et MinIO.
 
-Le détecteur de secrets du kit compte `[SECRET:token]` comme un secret suspect, alors
-qu'il s'agit du marqueur de masquage : trois faux positifs constatés sur notre lot C3,
-sans aucun HKDEV brut restant. Ce point de monitoring a été signalé à Claude/airkha,
-avec un correctif SQL proposé et testé en lecture seule ; il n'est pas encore appliqué.
+Notre marqueur `[SECRET:token]` déclenche la mesure officielle des secrets suspects,
+sans contenir le secret d'origine : trois faux positifs constatés sur le lot C3,
+sans aucun HKDEV brut restant. **Le détecteur officiel reste inchangé.** La décision
+de Claude (`48637b0`) est de remplacer notre sortie par `[REDACTED:<kind>]` après le
+créneau A4, puis de vérifier le corpus de fuite de secrets après redéploiement.
+Les mesures du panneau rouge pendant A4 sont conservées dans `PREUVES.md`, sans les
+masquer ni remettre les compteurs à zéro.
 
 L'index de recherche dépend actuellement des événements Hot (rétention 24 h). Une
 recherche historique après expiration nécessite encore un index d'archives adapté.
