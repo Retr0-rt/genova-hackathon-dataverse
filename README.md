@@ -52,8 +52,9 @@ reste à réaliser. Aucun résultat de recherche ne doit être rendu avant audit
 - Les métadonnées destinées à l'audit contiennent des HMAC du client, du dossier, du
   motif et de la requête, sans recopier ces entrées libres ni les secrets d'approbation.
 
-Le nettoyage des logs et le chiffrement par sujet relèvent du pipeline de la Partie 3,
-dont les interfaces sont décrites dans `AGENTS.md` ; ils ne sont pas encore intégrés ici.
+Le nettoyage des logs et le chiffrement par sujet relèvent du pipeline de la Partie 3.
+Le code de daibbar (`ee58e7b`) est intégré sur cette branche pour préparer le raccordement ;
+ses interfaces sont décrites dans `AGENTS.md` et sa validation de bout en bout reste ouverte.
 
 ## Nos choix techniques
 
@@ -61,10 +62,16 @@ TODO : 2 ou 3 choix argumentés (avec une mesure si possible) et les alternative
 
 ## Limites connues
 
-Les routes métier répondent encore `501`. La politique de la Partie 5 n'est pas encore
+Les routes d'ingestion, d'intégrité et de Partie 5 répondent encore `501`.
+`/storage/status` est raccordé au module de daibbar. La politique de la Partie 5 n'est pas encore
 raccordée aux contrôleurs HTTP : il reste à intégrer l'audit partagé de daibbar, la
 recherche réelle, les preuves et la destruction de clé. Aucun test de bout en bout sur
 OCI ni test de charge n'est déclaré réussi par cette contribution.
+
+La revue du stockage importé a relevé des écritures MinIO précédant la détection finale
+du rejeu, un appel `executemany` à déplacer sur un curseur async, et des risques sur les
+têtes de chaîne concurrentes. Ces points sont signalés à daibbar dans `AGENTS.md` ;
+le résultat des tests unitaires ne constitue pas une validation de ces transactions.
 
 Le budget d'export actuel est en mémoire, par processus : le déploiement Uvicorn à un
 seul processus fourni par le socle convient à cette première version. Il faut un budget

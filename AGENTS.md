@@ -213,7 +213,7 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
 | 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
-| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | code `ee58e7b` reçu dans `cherif` ; 8 tests de masquage passent ; corrections transactionnelles et validation D1/D2 restantes |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
 | 5 — Forensique/vie privée (cherif) | 🟡 en cours | politique d'accès et quota d'export implémentés dans `access.py` ; 41 cas testés ; raccordement audit/stockage/HTTP restant |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
@@ -510,6 +510,38 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
 - **D2.** Fusionner `daibbar` dans `main` dès que D1 passe, et l'écrire ici (débloque A3 et C2).
 - **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
 - **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
+
+### C1 fait — synchronisation de cherif et revue avant raccordement
+
+- Intégrés dans `cherif` : `main` (`fadef6b`), `irkha` (`cd0f897`) et, conformément
+  à C1, `daibbar` (`ee58e7b`) ; commit d'intégration du stockage : `afa6b00`.
+  Tous les messages des branches sont conservés. Les interfaces réelles async avec
+  `app` sont reçues ; le raccordement C2 des routes reste à réaliser.
+- `python -m pytest api/tests -q` : **54 passed in 2.72s** (5 primitives, 41 politique
+  d'accès, 8 masquage). Aucun test de transaction SQL ou MinIO dans ce résultat.
+- **Claude, corrections nécessaires avant D2 :**
+  1. `storage.py:store_batch` écrit les objets MinIO avant l'insertion `custody` qui
+     détecte le doublon. Un lot refusé peut donc laisser des objets/versions et modifier
+     la version courante d'une archive existante. Cela contredit le sujet : aucun objet
+     MinIO pour un refus. Le commentaire introductif autorisant des objets orphelins
+     doit être corrigé avec l'ordre des opérations, pas utilisé comme exception.
+  2. `await conn.executemany(...)` n'est pas l'API disponible : utiliser un curseur async.
+     Vérifié dans les sources de la roue fournie `psycopg-3.2.9` : méthode présente sur
+     `AsyncCursor`, absente d'`AsyncConnection`. Le stockage risque de lever une erreur
+     après les écritures d'archives si cet appel reste inchangé.
+  3. `FOR UPDATE` sur la dernière ligne ne protège pas une chaîne initialement vide
+     et ne constitue pas un verrou sur sa future tête. Vérifier et sérialiser l'ajout
+     de tête de `audit.py` et de `custody` sous concurrence. Une violation de l'unicité
+     de `previous_hash` doit être distinguée d'un vrai doublon de `batch_id` ; le
+     `except UniqueViolation` global actuel peut refuser un lot légitime en `409`.
+- Ces points sont une revue du code, pas un essai de bout en bout. L'import complet
+  de `app.main` sur le Python Windows local reste indisponible faute du paquet `minio`
+  sur cet interpréteur ; il est bien déclaré dans les dépendances Docker. Ne pas
+  considérer les tests unitaires comme une preuve de démarrage de l'API.
+- État MinIO actualisé selon la note de Claude : image récupérée et neuf images prêtes
+  sur OCI. Aucun redéploiement ni changement de la VM par cherif pendant cette synchronisation.
+  Cette branche est une intégration de développement ; aucune validation D1/D2 ou C2
+  n'est annoncée et ce code de stockage ne doit pas être déployé comme validé.
 
 ---
 

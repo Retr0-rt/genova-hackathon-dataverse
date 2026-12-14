@@ -12,6 +12,10 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
   - Contrôle local sur `cherif`, après intégration de `main` (`3c47437`) :
     `python -m pytest api/tests -q` → `5 passed in 0.26s`.
     Ceci vérifie uniquement les primitives de `hklib`, pas les routes métier.
+  - Après synchronisation de `main` (`fadef6b`), `irkha` (`cd0f897`) et
+    `daibbar` (`ee58e7b`) : `python -m pytest api/tests -q` → `54 passed in 2.72s`.
+    Périmètre : 5 primitives, 41 cas de politique d'accès et 8 cas de masquage ;
+    aucune validation SQL/MinIO ou de démarrage HTTP n'en découle.
 - [ ] un lot du générateur arrive sur `/ingest/batch`
 - [ ] chaque membre de l'équipe sait réinitialiser la plateforme
 
