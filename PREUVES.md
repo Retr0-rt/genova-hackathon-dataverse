@@ -127,18 +127,18 @@ second corps sur la même route et obtenu un 202 et un 409.
 
 ## Partie 3 — Nettoyer, ranger, prouver
 
-- [ ] aucune IP, aucun `subject_id`, aucun `actor` en clair dans `events`, N1, N2, N3 ni dans `docker compose logs` — *`events`, N1, N2, N3 vérifiés (D1) ; `docker compose logs` reste à contrôler*
-- [ ] aucun secret des lots de test ne se retrouve en clair, nulle part — *`03-secret-leak-batch.json` : aucun `HKDEV` dans `events` ni N1/N2/N3 (D1) ; journaux Docker à contrôler*
+- [x] aucune IP, aucun `subject_id`, aucun `actor` en clair dans `events`, N1, N2, N3 ni dans `docker compose logs` — *`events`, N1, N2, N3 vérifiés (D1) ; `docker compose logs` complet (3 080 lignes, 14/12 19:00) : 0 valeur du corpus, 0 `HKDEV`. Seules IP présentes : celles des membres de l'équipe dans le journal d'accès de Grafana (consultation des tableaux), aucune donnée de log*
+- [x] aucun secret des lots de test ne se retrouve en clair, nulle part — *`03-secret-leak-batch.json` : aucun `HKDEV` dans `events` ni N1/N2/N3 (D1) ni dans `docker compose logs` ; marqueur `[REDACTED:<kind>]` non reconnu par le détecteur officiel (tests sur les 5 gabarits)*
 - [x] chaque lot accepté a 1 ligne `custody`, ses lignes `events` et un objet dans N1, N2 et N3 en moins de 5 s — *21 à 75 ms (D1)*
 - [x] racine Merkle et `current_hash` recalculés à la main identiques aux nôtres — *3 lots du corpus (D1)*
-- [ ] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche — *30 lots en parallèle : chaîne intacte, 33 maillons, aucun parent en double (D1) ; refaire à 100 via `/ingest/batch`*
+- [x] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche — *après les deux essais A4 (900 lots concurrents chacun) : 1 531 maillons, 1 531 `previous_hash` distincts, `hk_chain_valid{chain="custody"}` = 1 (14/12 19:00)*
 - [ ] suppression ou écrasement d'un objet N2/N3 avec le compte root refusé — *suppression de version refusée sur N2 et N3 (D1) ; écrasement à tester*
-- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *répond, N2/N3 `COMPLIANCE` (D1) ; validation du schéma et Grafana à faire*
+- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *réponse validée contre `KIT/contracts/storage-status.schema.json` (jsonschema, 14/12 19:00) : conforme ; lecture des zones 3 et 4 de Grafana non relevée*
 - [ ] tableau de bord G : « secrets suspects restés en clair » reste à 0
 
 ## Partie 4 — Détecter et réparer
 
-- [ ] un octet modifié dans un objet N1 : incident en moins de 15 s — *détecté en un passage de 0,11 s, intervalle 10 s (D1, passage appelé directement) ; à confirmer avec la boucle de l'API déployée*
+- [x] un octet modifié dans un objet N1 : incident en moins de 15 s — *API déployée `d4f5cd5`, 14/12 19:00:08 : 1 octet modifié dans `batches/384dce89-….json` sur N1 → incident détecté ET réparé depuis N2 en **9,4 s**, statut `restored`, sans action humaine*
 - [x] objet N1 réparé depuis N2 sans action humaine ; incident clos dans l'audit — *N1 identique octet pour octet à la version N2 enregistrée ; incident `restored` ; audit `integrity_incident` puis `restore/success` (D1)*
 - [x] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *essai réel 14/12 18:52–18:55 (heure VM = Casablanca) sur `d4f5cd5` : 200/200 lots signés acceptés en 202 pendant la panne, aucun 5xx ; `hk_storage_healthy{node="n2"}` à 0 dès le retour de `docker compose stop` ; `/health` = `degraded`, n2 `unhealthy`. Lecture Grafana non chronométrée séparément (Prometheus non publié sur l'hôte)*
 - [x] N2 relancé : objets manquants rattrapés en moins de 2 min — *essai réel : 200 copies N2 en attente → 0 en **16 s** après `docker compose start cold-n2`, recopiées et relues (SHA-256) ; 0 écriture N2 échouée ; `hk_chain_valid` custody et audit = 1 ; `/health` healthy*
