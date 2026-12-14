@@ -150,10 +150,10 @@ second corps sur la même route et obtenu un 202 et un 409.
   envoyé à nouveau reçoit 409. Un lot de test accepté et un refus de rejeu sur la pile.
 - [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
 - [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
-- [ ] un lot signé correctement mais avec une autre clé est refusé en `403`
+- [x] un lot signé correctement mais avec une autre clé est refusé en `403` — le 14/12 à 19:25:18 UTC, lot du générateur signé avec une clé P-256 neuve (`openssl genpkey`) : `403 {"detail":"key"}` ; `04-invalid-signature-batch.json` : `403 {"detail":"signature"}`. Remarque : `setup-keys` du générateur recrée toujours la même clé de développement, d'où l'usage d'`openssl`.
 - [x] un rejeu est refusé en `409`, un lot décalé de 5 min en `422` — le 14/12 à 19:08 UTC, POST de lots frais du générateur sur OCI : 202 puis 409 ; lot signé à −300 s : 422.
 - [x] deux envois simultanés du même lot donnent un 202 et un 409 — deux threads synchronisés par barrière sur la route HTTP réelle, le 14/12 à 19:08 UTC.
-- [ ] après chaque refus : aucune ligne dans `events` ni `custody`, aucun objet MinIO, une ligne dans `rejections`
+- [x] après chaque refus : aucune ligne dans `events` ni `custody`, aucun objet MinIO, une ligne dans `rejections` — le 14/12 à 19:25 UTC, trois refus (`key` 403, `clock` 422, `signature` 403) : `events` 5→5, `custody` 1→1, objets N1 1→1, `rejections` 2→5 (une ligne par refus, avec `batch_id`, `cause`, `http_code`).
 - [ ] au-delà de 20 000 événements/s, `hk_pow_difficulty` passe à 8 en moins de 2 s, puis revient à 6
 - [ ] les 6 métriques de la partie, `hk_rejections_total{cause}` et `hk_pow_window_events` bougent dans Grafana
 - [ ] tableaux de bord A, B et D : aucune case « pas de mesure » dans la lecture simple
@@ -320,7 +320,7 @@ cette fenêtre de 25 s ; l'ancien faux positif reste documenté dans les rapport
 - [ ] la Synthèse et les 6 tableaux de bord des épreuves alimentés pendant nos essais (aucune case « pas de mesure »)
 - [ ] `validate.py --base-url` et `preflight-submission.py --stage final` : PASS
 - [ ] archive décompressée dans un dossier neuf : démarre réseau coupé, `healthy` en moins de 5 min
-- [ ] `README.md` complet, aucun `.env` ni clé privée dans l'archive
+- [x] `README.md` complet, aucun `.env` ni clé privée dans l'archive — clone neuf de `main` le 14/12 à 19:20 UTC : `git ls-files` ne contient aucun `.env`, `.key` ni clé privée ; contrôles `fichiers_secrets` et `liens_hors_rendu` du préflight : PASS ; assistants IA déclarés dans le README.
 
 ### Observation passive C4 — 2026-12-14 18:15 UTC
 
