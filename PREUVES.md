@@ -14,6 +14,34 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 
 ## Partie 2 — Recevoir les lots sans se faire tromper
 
+### Vérifications unitaires du 14 décembre sur `irkha`
+
+- `python3 -B -m unittest discover -s api/tests -p test_ingestion.py -v` sous Ubuntu
+  (WSL) — 8 tests réussis. Horloge fixée à la date du corpus uniquement dans les tests.
+  Codes des fichiers 01 à 08 dans l’ordre du manifeste, avec base et stockage simulés
+  — 202, 202, 202, 403, 202, 409, 429, 422. Le lot frais signé de 500 événements
+  produit par le générateur reçoit 403 avec une autre empreinte, puis 202 avec
+  l’empreinte de confiance et 409 au rejeu. Deux copies concurrentes donnent 202 et 409.
+- Fenêtre simulée — 20 000 événements à 6 bits, 20 001 à 8 bits, puis retour à 6
+  après expiration. Vérification de la priorité des contrôles et des erreurs de stockage.
+- `python3 -B KIT/validator-public/validate.py --self-test` — PASS (16 contrôles du KIT).
+  Ces résultats ne prouvent ni la persistance réelle ni les performances HTTP.
+
+### Essai à exécuter après D2 et annonce du créneau
+
+Depuis un client avec le générateur du KIT et la clé de développement autorisée,
+utiliser une graine différente par passage et le port API de la pile partagée.
+
+```sh
+python3 KIT/generator-dev/hk2026_generator.py load --url "$API_URL/ingest/batch" \
+  --rate 15000 --duration 30 --batch-size 500 --difficulty 8 --seed "$(date +%s)"
+```
+
+Relever les codes HTTP, le débit, le p99 client, le p99 serveur de
+`hk_ingestion_seconds`, la disponibilité de `/health` et le retard de chaque réplique.
+
+### Vérifications de bout en bout
+
 - [ ] un lot valide du générateur est accepté (`202`)
 - [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
 - [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté

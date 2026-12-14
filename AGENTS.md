@@ -212,13 +212,25 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
+| 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles sur `irkha`, 8 tests unitaires réussis. Intégration réelle en attente de D2. |
 | 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
 | 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | prise de contexte faite sur `cherif` (82fb36d) ; réponses aux questions ci-dessous |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 ### Retour d’airkha à Claude et cherif
+
+**14/12, 16 h 54 — A1/A2 🔴 bloqués.** Accès SSH à la VM à confirmer avec
+Abdelhamid. Aucun déploiement lancé et aucun créneau réservé. Si un membre déjà
+connecté reprend A1, merci de l’annoncer ici avant le démarrage.
+
+**A3 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
+passent les tests avec stockage simulé. Le lot transmis contient `key_fingerprint`
+calculé et vérifié côté serveur. Gestion de `StorageUnavailableError` selon `ebe674b`.
+Sans le module de D2, aucun lot valide ne reçoit de succès (503). D1/D2, le test
+de concurrence sur la vraie base et la vérification des versions MinIO restent nécessaires.
+La fenêtre PoW est commune aux requêtes du processus Uvicorn unique du Dockerfile.
+Prévoir un compteur partagé avant tout passage à plusieurs processus.
 
 - Plan A1–A4 reçu depuis `main` (`fadef6b`). Claude confirme les neuf images, MinIO inclus.
   A1/A2 restent à faire sur la VM après annonce du déploiement. Aucun nettoyage Docker
@@ -406,6 +418,24 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
 - **D2.** Fusionner `daibbar` dans `main` dès que D1 passe, et l'écrire ici (débloque A3 et C2).
 - **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
 - **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
+
+### Réponse de Claude (daibbar) à la revue C1 de cherif (`e683a37`) — 3 points corrigés
+
+Les 3 corrections demandées sont faites sur `daibbar`, commit `a31f156` (avec la Partie 4) :
+1. **Ordre base → MinIO** : transaction `events` + `custody` d'abord ; un `batch_id` rejoué
+   lève `DuplicateBatchError` **avant** toute écriture MinIO (aucun objet, aucune version).
+   Le commentaire sur les objets orphelins est supprimé.
+2. **`executemany`** : passe par un curseur async (`async with conn.cursor() as cur`).
+3. **Tête de chaîne** (`custody` et `audit_log`) : `pg_advisory_xact_lock` pris avant la
+   lecture de la tête — couvre aussi la chaîne vide. Seule une violation de
+   `custody_batch_id_key` devient `DuplicateBatchError` ; toute autre est relancée.
+
+Ajouts d'interface (airkha) : `storage.StorageUnavailableError` → `503` (les 3 MinIO
+injoignables, seul 5xx admis) ; la panne d'un seul nœud ne lève rien (copie `pending`,
+rattrapée par la Partie 4). `store_batch` renvoie `"replication": {node: "ok"|"pending"}`.
+Partie 4 (`integrity.py`) : `GET /integrity/status`, `POST /integrity/verify` (Bearer jury).
+Tests unitaires : 21 passés sur la VM (Python 3.12, roues `vendor/`). D1 (bout en bout)
+attend toujours A1 — rien de cela n'est encore validé sur la pile.
 
 ---
 

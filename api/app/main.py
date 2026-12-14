@@ -190,6 +190,13 @@ async def db_watch(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from importlib.util import find_spec
+    from . import ingestion
+
+    app.state.storage = None
+    if find_spec(f"{__package__}.storage") is not None:
+        from . import storage
+        app.state.storage = storage
     settings = Settings()
     app.state.settings = settings
     app.state.db = AsyncConnectionPool(settings.db_dsn, min_size=2, max_size=10, open=False)
@@ -199,6 +206,9 @@ async def lifespan(app: FastAPI):
         for node in NODES
     }
     _init_label_sets()
+    window = app.state.pow_window = ingestion.Window()
+    metrics.pow_window_events.set_function(window.count)
+    metrics.pow_difficulty.set_function(window.difficulty)
     watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app))]
     # À vous : démarrer ici vos tâches de fond (vérificateur d'intégrité, réplication...).
     yield
@@ -253,7 +263,11 @@ def todo(part: str) -> JSONResponse:
 
 @app.post("/ingest/batch")
 async def ingest_batch(request: Request):
-    return todo("partie 2")
+    from . import ingestion
+
+    ip = request.client.host if request.client else ""
+    status, body = await ingestion.ingest(request.app, await request.body(), ip, metrics, request.app.state.storage)
+    return JSONResponse(body, status_code=status)
 
 
 @app.get("/storage/status")
