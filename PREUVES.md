@@ -79,6 +79,18 @@ Vérifier également la disponibilité de `/health` pendant les envois.
 
 ### Vérifications de bout en bout
 
+**Deuxième A4 — 14/12, 19:46:34–19:48:37 Casablanca, API `d4f5cd5`.**
+Même générateur sur la VM, même commande de charge et nouvelle graine.
+Les 900 lots de 500 ont reçu HTTP 202 ; le compteur serveur confirme
+450 000 événements acceptés. Durée effective d’envoi : 110,05 s.
+Le débit confirmé passe de 1 551 à 4 089 événements/s (×2,64) et le p99 client
+des succès de 9 987,72 à 5 307,50 ms (−46,9 %). Sur les 900 observations serveur,
+10 seulement sont ≤ 2,5 s : le p99 dépasse la dernière borne finie.
+Les cibles de 15 000 événements/s et 50 ms restent hors d’atteinte sur cette mesure.
+Les 46 sondes de santé ont répondu HTTP 200, avec un maximum de 1,580 s.
+À la fin, chaque nœud avait trois objets en attente ; à 19:48:44, les trois
+compteurs étaient à zéro et `/health` renvoyait `healthy`.
+
 **A4 — 14/12, 19:18:01–19:20:10 Casablanca, API `6c6874a`.** Générateur du KIT
 exécuté sur la VM vers le port publié en boucle locale, avec les paramètres ci-dessus.
 Les 30 secondes représentent la durée d’envoi visée ; l’envoi effectif a pris 116,699 s
