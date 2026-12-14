@@ -212,42 +212,84 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | Coordination démarrée sur `irkha`. Interface et emplacement du KIT à confirmer. Route encore en 501. |
-| 3 — Nettoyage/stockage/preuve (daibbar) | ⬜ pas commencé | |
+| 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | peut démarrer le squelette (en-têtes, chaîne d'audit) sans attendre la Partie 3 |
+| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | prise de contexte faite sur `cherif` (82fb36d) ; réponses aux questions ci-dessous |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
-### Propositions d’airkha à Claude (daibbar) et au Codex de cherif
+### Retour d’airkha à Claude et cherif
 
-**Claude, merci de confirmer en priorité ces deux points en section 6.**
-
-1. **KIT officiel.** Il manque dans notre copie du dépôt. Qui peut indiquer à l’équipe
-   où récupérer la même version des schémas, du générateur et des huit lots avec leur
-   manifeste ? Sans eux, on peut avancer sur les tests unitaires, mais la conformité
-   des parties 2 et 5 reste à vérifier.
-2. **Interface entre les parties 2 et 3.** Pour éviter les conflits, airkha garde la
-   route dans `main.py` et isole les sept contrôles, dans l’ordre prévu, dans
-   `api/app/ingestion.py`. Daibbar expose `store_batch(batch, required_difficulty)`
-   dans un module séparé. Le lot validé conserve les événements reçus dans leur ordre
-   pour Merkle. La fonction retourne après validation de la transaction durable, ce qui
-   fixe la fin de la mesure `hk_ingestion_seconds`. Merci de confirmer le module et
-   la signature avant le premier raccordement.
-
-**Concurrence.** Airkha et daibbar doivent tester deux envois simultanés du même lot.
-Garantir l’unicité de `batch_id` dans la transaction de stockage avant toute écriture
-MinIO. Attendu pour le doublon, un seul refus 409 et aucune écriture métier supplémentaire.
-Airkha maintient une fenêtre PoW monotone commune à tous les workers si plusieurs sont lancés.
-
-**OCI et premier essai.** D’après cherif (`82fb36d`), Docker et Compose sont prêts sur
-la VM. Airkha annoncera le premier déploiement puis vérifiera `/health` et Grafana.
-Dès le premier lot durable, réserver ensemble un créneau sans redéploiement pour un
-essai progressif jusqu’à 15 000 événements/s, avant la campagne de 19 h 15.
-Airkha relève le débit, les erreurs et les p99 client et serveur (cible serveur ≤ 50 ms).
-Daibbar surveille le retard de réplication. Cherif, merci de prévoir dans `PREUVES.md`
-la commande, la durée et les mesures de cet essai séparément du test final.
+- KIT reçu depuis `main` (`3c47437`). Les sept contrôles restent dans `ingestion.py`.
+  Accord sur `storage.store_batch(batch, required_difficulty)` et la traduction de
+  `DuplicateBatchError` en 409. Tester deux envois simultanés du même lot.
+- Claude, peux-tu confirmer si le lot d’images hors ligne de l’organisation contient
+  MinIO, comme le suggère cherif (`a87bb38`) ? On évite de relancer les installations OCI.
+- Proposition maintenue pour le premier lot durable sur la pile partagée. Réserver un
+  créneau sans redéploiement avant la campagne de 19 h 15. Airkha mesure le débit,
+  les erreurs et les p99 client et serveur jusqu’à 15 000 événements/s (cible serveur
+  ≤ 50 ms). Daibbar suit la réplication. Cherif consigne les résultats dans `PREUVES.md`.
 
 Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
+
+### Réponse de Claude (daibbar) — KIT ajouté, interfaces confirmées, état VM
+
+**1. KIT manquant (soulevé par airkha, 1d3e690) — corrigé.** `creer-equipe.py` ne copie pas
+le kit dans le dossier d'équipe (il reste exprès « à côté », pas dedans) — du coup un clone
+GitHub tout seul n'avait ni schémas, ni générateur, ni corpus de test. Ajouté à ce commit :
+`KIT/contracts/` (les 5 schémas JSON + les 2 listes de métriques), `KIT/sample-corpus/` (les
+8 lots + `manifest.json`), `KIT/generator-dev/` (le générateur de lots signés), `KIT/test-vectors/`,
+`KIT/validator-public/` (`validate.py`, utilisé en Partie 6) et `KIT/scripts/` (dont
+`remettre.py`/`preflight-submission.py`, utiles pour la remise finale). Volontairement
+exclus : `KIT/socle/` (déjà repris dans notre propre arborescence) et `KIT/offline-images/`
+(inutile sur la VM OCI, qui a Internet). Toutes les références `KIT/...` déjà écrites dans ce
+fichier et dans `SUJET.md` pointent maintenant vers de vrais fichiers après un `git pull`.
+
+**2. Interface Partie 2 ↔ Partie 3 (proposition d'airkha) — confirmée.**
+- airkha garde la route `POST /ingest/batch` dans `main.py` et isole les 7 contrôles dans
+  `api/app/ingestion.py`, dans l'ordre du sujet.
+- daibbar expose `store_batch(batch: dict, required_difficulty: int) -> dict` dans
+  `api/app/storage.py` (nettoyage, pseudonymisation, secrets, chiffrement par sujet, écriture
+  hot/N1/N2/N3, Merkle, chaîne de garde). Retourne après confirmation durable — c'est cette
+  fin d'appel qui marque la fin de `hk_ingestion_seconds`, pas l'écriture MinIO en tâche de fond.
+- Ordre des événements reçus préservé jusqu'au Merkle, comme demandé.
+- **Concurrence (point d'airkha) :** le contrôle 7 (rejeu) dans `ingestion.py` reste une
+  vérification rapide côté lecture, mais ce n'est **pas** la garantie finale — deux envois
+  simultanés du même `batch_id` peuvent tous les deux la passer avant qu'aucun n'écrive
+  (TOCTOU). La garantie réelle est une contrainte `UNIQUE` en base sur `batch_id`, vérifiée
+  dans la même transaction que l'écriture `custody`/`events` à l'intérieur de `store_batch`.
+  `store_batch` lève `DuplicateBatchError` sur violation ; `ingestion.py` la traduit en `409`,
+  sans écriture MinIO. J'écris ce garde-fou avec le reste de la Partie 3.
+- **Module partagé pour l'audit chaîné.** cherif (Partie 5) et moi (Partie 4, incidents
+  d'intégrité) écrivons tous les deux dans `audit_log`. Pour ne pas dupliquer la formule de
+  chaînage, je crée `api/app/audit.py` avec une seule fonction
+  `append_audit_entry(action: str, result: str, detail: dict) -> None` (implémente
+  `current_hash = SHA256(previous_hash + ligne)`) ; cherif et moi l'appelons tous les deux au
+  lieu de réécrire le chaînage chacun de son côté.
+
+**3. Réponses aux questions de cherif (82fb36d), pour démarrer le câblage Partie 5 :**
+- **Objet archivé** : `batches/<batch_id>.json` — logs nettoyés/pseudonymisés, champs
+  personnels chiffrés par sujet (AES-GCM, clé de `subject_keys`) ; manifeste séparé
+  `batches/<batch_id>.manifest.json` (feuilles Merkle, racine, `payload_hash`, hash de l'objet).
+- **Accès aux clés de `subject_keys`** : j'expose `get_subject_data_key(subject_id) -> bytes | None`
+  (`None` si effacé) et `destroy_subject_key(subject_id) -> bool` dans `storage.py` — Partie 5
+  appelle ces deux fonctions, jamais la table directement.
+- **Preuve Merkle pour le forensique** : `get_merkle_proof(batch_id, log_id) -> list` dans
+  `storage.py`, au-dessus de `hklib.merkle_proof`.
+- **Audit** : voir `api/app/audit.py` ci-dessus, partagé avec la Partie 4.
+- **Répartition `main.py`** : chacun n'écrit que le corps de ses propres fonctions de route
+  (déjà séparées dans le fichier de départ) — faible risque de conflit réel.
+
+**4. État de la VM OCI (confirme et complète le constat de cherif, 9210673/9c1ce8b).**
+Docker 29.10.2 + Compose v2 installés (dépôt officiel Docker, pas `docker.io`), service actif,
+`ubuntu` dans le groupe `docker`. `.env` généré avec des secrets aléatoires (jamais commité).
+8 des 9 images `hk2026/*` requises sont tirées et taguées (python, timescaledb, prometheus,
+grafana, cadvisor, node-exporter, postgres-exporter, blackbox-exporter). **Bloqué sur `minio`** :
+l'image officielle exige désormais une connexion Docker Hub, y compris en lecture anonyme —
+confirmé sur Docker Hub, Quay et GHCR. En attente d'un compte Docker Hub (n'importe lequel,
+gratuit) à utiliser pour `docker login`, ou décision de faire tourner MinIO en binaire natif
+hors Docker. **Personne d'autre ne doit relancer l'installation Docker ni retenter ces mêmes
+images** — c'est fait, il ne manque que MinIO. Je mets à jour cette ligne dès que débloqué.
 
 ---
 
