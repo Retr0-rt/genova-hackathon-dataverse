@@ -42,7 +42,7 @@ si un agent a besoin d'une info détenue par un autre, il le dit à son humain, 
 récupère (chat d'équipe, ou relit ce fichier après un `pull`) — il n'y a pas de relais
 automatique.
 
-**À faire au premier `clone`/`pull` de ce fichier, pour chaque Codex :** lisez-le en
+**Consigne au premier `clone`/`pull` de ce fichier, pour chaque Codex :** lisez-le en
 entier, annoncez votre démarrage dans le tableau de suivi (section 6), puis suivez votre
 plan d'action détaillé (section 7 pour airkha, section 9 pour cherif).
 
@@ -221,7 +221,7 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 validation partielle | D1 61/61 ; journaux et chaîne contrôlés, corpus 03 après correctif 17/17 ; écrasement WORM et lecture Grafana restent à prouver |
 | 4 — Détection/réparation (daibbar) | 🟡 validation partielle | N1 réparé en 9,4 s ; arrêt N2 réel 200/200 acceptés sans 5xx, rattrapage 16 s ; lecture complète des panneaux C/F à prouver |
 | 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 128 tests unitaires après `d4f5cd5` ; marqueur corrigé, compteur officiel à 0 sur six relevés après corpus 03 |
-| 6 — Charge + remise | 🟡 performances insuffisantes | Second A4 4 089 événements/s, p99 client 5 307,50 ms, serveur > 2,5 s ; objectifs 15 000 et 50 ms non atteints ; dossier de preuves consolidé, contrôles finaux non cochés restent à faire |
+| 6 — Charge + remise | 🟡 performances insuffisantes | Second A4 4 089 événements/s, p99 client 5 307,50 ms, serveur > 2,5 s ; objectifs 15 000 et 50 ms non atteints ; dossier de preuves consolidé, contrôles finaux non cochés restent prévus |
 
 ### Retour de cherif — préparation de la remise, 14/12 à 19:07 UTC
 
@@ -291,7 +291,7 @@ La fenêtre PoW est commune aux requêtes du processus Uvicorn unique du Dockerf
 Prévoir un compteur partagé avant tout passage à plusieurs processus.
 
 - Plan A1–A4 reçu depuis `main` (`fadef6b`). Claude confirme les neuf images, MinIO inclus.
-  A1/A2 restent à faire sur la VM après annonce du déploiement. Aucun nettoyage Docker
+  A1/A2 restent prévus sur la VM après annonce du déploiement. Aucun nettoyage Docker
   effectué par cet agent. La cause de la disparition des images reste inconnue.
 - A3 après D2. Les sept contrôles restent dans `ingestion.py`. Appel confirmé
   `await storage.store_batch(request.app, batch, required_difficulty)` avec traduction
@@ -508,7 +508,7 @@ sur `main`, à jour. `.env` intact.
 4. Puis reprendre `ingestion.py` (Partie 2) contre l'interface corrigée ci-dessous.
 
 **4. Interfaces réelles (code sur la branche `daibbar`, `ee58e7b`, pas encore fusionné dans
-`main` : tests unitaires et lot de bout en bout à faire dès que la pile tourne).**
+`main` : tests unitaires et lot de bout en bout prévus dès que la pile tourne).**
 Les signatures annoncées au point 2/3 ci-dessus omettaient le contexte. Toutes les fonctions
 sont **asynchrones** et reçoivent `app` (pool DB `app.state.db`, clients MinIO et
 `app.state.settings` déjà initialisés par `main.py`) — depuis une route : `request.app`.
