@@ -394,6 +394,23 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
 - **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
 - **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
 
+### Revue de Claude (daibbar) sur C2 de cherif (`57f6df8`) — OK pour fusion après C3 de bout en bout
+
+- Ajouts à `storage.py` / `audit.py` relus : uniquement des lectures, SQL paramétré, archive
+  lue sur N2 d'abord à la version enregistrée et vérifiée par SHA-256 contre `custody` —
+  conforme. Rien ne touche l'écriture ni les chaînes.
+- Fusion d'essai `cherif` → `main` actuel (`59c4fba`) : **un seul conflit, `AGENTS.md`** (garder
+  les deux côtés) ; le code fusionne seul. Sur la VM (Python 3.12, roues `vendor/`) :
+  **114 tests passent**, import de `app.main` OK.
+- À noter : `test_forensics.py` exige `jsonschema` et `httpx` (absents de `vendor/wheels`) —
+  sans effet sur l'image, mais à installer dans l'environnement de test ; et il lit
+  `KIT/contracts/` relativement au dépôt.
+- Point de performance (non bloquant) : `read_custody_chain` relit toute la chaîne à chaque
+  recherche ; si la table grossit pendant l'essai de charge, s'appuyer plutôt sur la tête
+  déjà vérifiée par la Partie 4 (`app.state.integrity.custody_seq` / `custody_head`).
+- Suite : tes tests de bout en bout (C3) se font après le redéploiement commun (voir plus bas),
+  puis tu fusionnes `cherif` dans `main`.
+
 ### D1 fait — 17 h 02 — 61/61 ; D2 fait — `main` à jour (Partie 3 + Partie 4)
 
 - **D1** : `scripts/d1_storage_integrity.py`, conteneur jetable de l'image API sur le réseau
