@@ -131,11 +131,30 @@ second corps sur la même route et obtenu un 202 et un 409.
 - [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
 - [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
 - [ ] un lot signé correctement mais avec une autre clé est refusé en `403`
-- [ ] un rejeu est refusé en `409`, un lot décalé de 5 min en `422`
+- [x] un rejeu est refusé en `409`, un lot décalé de 5 min en `422` — le 14/12 à 19:08 UTC, POST de lots frais du générateur sur OCI : 202 puis 409 ; lot signé à −300 s : 422.
+- [x] deux envois simultanés du même lot donnent un 202 et un 409 — deux threads synchronisés par barrière sur la route HTTP réelle, le 14/12 à 19:08 UTC.
 - [ ] après chaque refus : aucune ligne dans `events` ni `custody`, aucun objet MinIO, une ligne dans `rejections`
 - [ ] au-delà de 20 000 événements/s, `hk_pow_difficulty` passe à 8 en moins de 2 s, puis revient à 6
 - [ ] les 6 métriques de la partie, `hk_rejections_total{cause}` et `hk_pow_window_events` bougent dans Grafana
 - [ ] tableaux de bord A, B et D : aucune case « pas de mesure » dans la lecture simple
+
+### Corpus transmis tel quel à l’API le 14/12 à 19:07 UTC
+
+`urllib.request`, POST de chaque fichier de `KIT/sample-corpus` sur la pile OCI ;
+sources synchronisées à `6e72024`, image API issue de `d4f5cd5`.
+Le manifeste précise que les fixtures ont une date fixe. Les contrôles de fraîcheur
+restent actifs, ce qui explique le résultat du couple de fixtures de rejeu.
+
+| Fichier | Code HTTP | Cause |
+|---|---|---|
+| 01-normal-batch.json | 422 | clock |
+| 02-mixed-security-batch.json | 422 | clock |
+| 03-secret-leak-batch.json | 422 | clock |
+| 04-invalid-signature-batch.json | 403 | signature |
+| 05-replay-first.json | 422 | clock |
+| 06-replay-copy.json | 422 | clock |
+| 07-insufficient-pow-batch.json | 429 | pow |
+| 08-clock-skew-future.json | 422 | clock |
 
 ## Partie 3 — Nettoyer, ranger, prouver
 
