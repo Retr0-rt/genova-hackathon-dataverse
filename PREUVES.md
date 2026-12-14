@@ -79,6 +79,27 @@ Vérifier également la disponibilité de `/health` pendant les envois.
 
 ### Vérifications de bout en bout
 
+**A4 — 14/12, 19:18:01–19:20:10 Casablanca, API `6c6874a`.** Générateur du KIT
+exécuté sur la VM vers le port publié en boucle locale, avec les paramètres ci-dessus.
+Les 30 secondes représentent la durée d’envoi visée ; l’envoi effectif a pris 116,699 s
+après préparation. Le client et la pile partageaient les ressources de la VM.
+
+| Mesure | Résultat |
+|---|---|
+| Générateur, 900 lots de 500 événements | 362 réponses 202, 508 réponses 422, 30 erreurs de transport (code 0) |
+| Débit confirmé côté client | 1 551 événements/s pour une cible de 15 000 |
+| p99 client des succès | 9 987,72 ms |
+| Compteurs serveur, différence avant/après | 392 lots acceptés (196 000 événements), 508 refus `clock` |
+| p99 serveur | Supérieur à 2,5 s : les 392 observations dépassent la dernière borne finie de l’histogramme. Cible ≤ 50 ms manquée. |
+| Santé depuis la VM | 61/61 sondes HTTP 200, maximum 753 ms |
+| Objets en attente en fin de mesure | 0 sur chacun des trois nœuds |
+
+Le générateur horodate tous les lots avant l’envoi. Les 508 refus correspondent au
+contrôle de fraîcheur. L’écart entre succès client et acceptations serveur est de
+30 lots, égal au nombre d’erreurs de transport ; le rapprochement porte sur les
+compteurs agrégés. Le signal connu du panneau G provient du marqueur
+`[SECRET:<kind>]` relevé par C3. Le détecteur officiel est resté actif.
+
 Le 14/12 à 17 h 57 UTC sur OCI, `git pull --ff-only` a avancé `main` à
 `6c6874a`. Après `docker compose build api` et `docker compose up -d --pull never`,
 `GET /health` sur le port publié a renvoyé `healthy`. Le client Python sur la VM a
