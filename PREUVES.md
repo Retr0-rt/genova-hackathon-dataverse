@@ -66,7 +66,14 @@ Relever les codes HTTP, le débit, le p99 client, le p99 serveur de
 
 ### Vérifications de bout en bout
 
-- [ ] un lot valide du générateur est accepté (`202`)
+- [x] un lot valide du générateur est accepté (`202`)
+
+  OCI, fusion `8456f08` — `python -B -m pytest api/tests -q -p no:cacheprovider`
+  donne 29 tests et 8 sous-tests réussis. `docker compose run --rm --no-deps -T` avec
+  le code fusionné monté en lecture seule, Uvicorn sur le loopback du conteneur,
+  base et MinIO partagés. Un lot frais du générateur (2 événements, PoW 8) envoyé
+  via HTTP reçoit 202, avec réplication déclarée ok sur N1/N2/N3. Le même corps
+  envoyé à nouveau reçoit 409. Un lot de test accepté et un refus de rejeu sur la pile.
 - [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
 - [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
 - [ ] un lot signé correctement mais avec une autre clé est refusé en `403`

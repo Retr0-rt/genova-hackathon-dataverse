@@ -229,6 +229,9 @@ D1 puis publier D2. Aucun test de charge lancé. Annoncer tout redéploiement.
 
 **A3 — synchronisation D2.** Fusion de `main` (`59c4fba`) dans `irkha`. La route
 utilise le module de stockage intégré. Fenêtre PoW et boucle d’intégrité actives au démarrage.
+Validation OCI de `8456f08` réussie (29 tests + 8 sous-tests, HTTP 202 puis 409 sur
+stockage réel). Preuve en Partie 2 de `PREUVES.md`. Disponible pour intégration sur
+`main` par le coordinateur et redéploiement annoncé.
 
 **Avant D2 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
 passent les tests avec stockage simulé. Le lot transmis contient `key_fingerprint`
