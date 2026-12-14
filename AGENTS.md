@@ -220,6 +220,8 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
+**19 h 45 Casablanca — correctif déployé : `d4f5cd5`.** Surveillance automatique arrêtée avant le déploiement manuel. `/health` healthy (hot, N1, N2, N3) et marqueur `[REDACTED:…]` vérifié dans le conteneur API. Airkha réserve la pile pour la deuxième mesure A4 avec les mêmes paramètres. Attendre sa fin avant l’essai N2.
+
 **A4 mesuré — 19 h 20 Casablanca — API `6c6874a`.** 1 551 événements/s confirmés côté client, p99 client 9,988 s, p99 serveur > 2,5 s. 392 lots acceptés en base selon le compteur serveur et 508 refus de fraîcheur. 61/61 sondes de santé HTTP 200. Voir `PREUVES.md`. Gel maintenu jusqu’à 19 h 45.
 
 **14/12 — réservation OCI après A4.** Airkha redéploiera après 19 h 45 Casablanca, une fois le correctif du marqueur `[REDACTED:<kind>]` publié sur `main`. La réservation prend fin à la publication du commit déployé et du résultat de `/health`. Daibbar annoncera ensuite son essai d’arrêt et de relance de `cold-n2`.
