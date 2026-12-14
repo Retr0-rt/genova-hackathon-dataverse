@@ -273,9 +273,6 @@ async def prometheus_metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-def todo(part: str) -> JSONResponse:
-    return JSONResponse({"detail": f"non codé ({part} de SUJET.md)"}, status_code=501)
-
 
 @app.post("/ingest/batch")
 async def ingest_batch(request: Request):
