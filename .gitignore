@@ -9,3 +9,7 @@ tmp/
 *.log
 PUBLIC_VALIDATION_REPORT.json
 
+
+# Notes internes de l équipe (jamais dans le rendu)
+AGENTS.md
+CLAUDE.md

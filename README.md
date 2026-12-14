@@ -3,10 +3,6 @@
 > Branche de développement : les tests unitaires ne constituent pas une validation de la
 > pile partagée sur OCI. Les preuves de bout en bout restent dans `PREUVES.md`.
 
-> **Pour les agents (Claude, Codex) et les humains** : voir [`AGENTS.md`](AGENTS.md) — qui fait
-> quoi, l'état d'avancement par partie, les conventions de branche. À lire avant toute modification,
-> à tenir à jour après.
-
 ## Démarrer, arrêter, repartir de zéro
 
 ```bash
