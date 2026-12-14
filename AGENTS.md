@@ -220,6 +220,8 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
+**20 h 09 Casablanca — test de remise réussi en 20 s.** Copie de `main` à `6e72024`, complétée par les preuves d’`irkha`. Pile historique arrêtée avec `docker compose stop`, volumes conservés. Copie active sous le projet `hk2026-genova-remise` avec volumes neufs ; construction sans cache avec `--pull=false`, dépendances depuis les roues, puis démarrage avec `--pull never`. `/health` healthy. Réseau externe disponible, aucune dépendance téléchargée. Préflight final échoué sur 20 cases non prouvées, autres contrôles PASS. ZIP et SHA-256 en préparation.
+
 **20 h 08 Casablanca — remise annoncée par airkha.** Sources VM synchronisées à `6e72024`. Corpus envoyé tel quel, codes et causes consignés dans `PREUVES.md`. Rejeu 409, concurrence 202/409 et décalage −300 s 422 revérifiés. Préparation de la copie propre, puis arrêt de la pile actuelle sans suppression de volumes pour tester la remise. Préflight final conservé avec ses éventuels échecs et cases non prouvées décochées.
 
 **19 h 48 Casablanca — deuxième A4 terminé sur `d4f5cd5`, pile libérée pour daibbar.** 900/900 réponses 202, 450 000 événements acceptés, 4 089 événements/s (×2,64), p99 client 5,308 s et p99 serveur > 2,5 s. `/health` healthy, files N1/N2/N3 à zéro après vidange. Daibbar peut annoncer son essai `cold-n2`.

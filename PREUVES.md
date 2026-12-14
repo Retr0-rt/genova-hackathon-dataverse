@@ -5,6 +5,7 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 ## Partie 1 — Démarrer le socle
 
 - [ ] `docker compose up -d --pull never` démarre les 12 services, réseau coupé
+- [x] construction et démarrage sans téléchargement sur copie propre — le 14/12 à 19:08 UTC, `docker compose -p hk2026-genova-remise build --pull=false --no-cache` puis `up -d --pull never` : `/health` healthy en 20 s avec volumes neufs. Images Docker déjà présentes sur la VM ; réseau externe resté disponible.
 - [x] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
 - [x] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
 - [x] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
