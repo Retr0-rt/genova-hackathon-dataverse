@@ -220,6 +220,8 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
+**14/12 17 h 45 UTC — redéploiement A3 annoncé sur OCI.** Airkha réserve la pile pour déployer `main` (cible `6c6874a` ou descendant), vérifier `/health`, le rejeu et deux envois concurrents. Cherif peut démarrer C3 après publication du commit effectivement déployé. Créneau A4 réservé de 19 h 15 à 19 h 45 (Casablanca), sans redéploiement pendant les mesures.
+
 **14/12 16 h 59 UTC — A1/A2 ✅ faits sur OCI, `main` à `ebe674b`.** Pile disponible
 pour D1 (daibbar) et C3 (cherif), réservation de déploiement levée. 11 services actifs,
 `storage-init` terminé avec code 0. API, hot, N1/N2/N3 sains, Grafana et tableaux du
