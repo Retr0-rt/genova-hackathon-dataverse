@@ -72,6 +72,14 @@ Vérifier également la disponibilité de `/health` pendant les envois.
 
 ### Vérifications de bout en bout
 
+Le 14/12 à 17 h 57 UTC sur OCI, `git pull --ff-only` a avancé `main` à
+`6c6874a`. Après `docker compose build api` et `docker compose up -d --pull never`,
+`GET /health` sur le port publié a renvoyé `healthy`. Le client Python sur la VM a
+utilisé `hk2026_generator.generate_batch` (deux événements, difficulté 8) pour produire
+deux lots frais. Deux POST successifs du premier corps sur `/ingest/batch` ont donné
+202 puis 409. Deux threads synchronisés par une barrière ont envoyé simultanément le
+second corps sur la même route et obtenu un 202 et un 409.
+
 - [x] un lot valide du générateur est accepté (`202`)
 
   OCI, fusion `8456f08` — `python -B -m pytest api/tests -q -p no:cacheprovider`
