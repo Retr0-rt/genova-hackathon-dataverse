@@ -111,8 +111,11 @@ Rapports et méthode dans `PREUVES.md`, Partie 5.
 ## Limites connues
 
 Les routes d'ingestion, de stockage, d'intégrité et de Partie 5 sont raccordées.
-C3 a validé les accès, l'effacement et l'audit sur la vraie pile. La charge à
-15 000 événements/s et le p99 cible restent à mesurer sur le créneau d'airkha.
+C3 a validé les accès, l'effacement et l'audit sur la vraie pile. Le premier essai A4
+confirme 1 551 événements/s côté client (cible 15 000), p99 client 9 987,72 ms et p99
+serveur > 2,5 s (cible ≤ 50 ms). Les performances visées ne sont pas atteintes.
+Les résultats et leurs limites (préparation des lots, fraîcheur, erreurs de transport)
+sont consignés dans `PREUVES.md` ; aucune validation finale de charge n'est déclarée.
 
 Les trois défauts de stockage/audit signalés à daibbar ont été corrigés dans `a31f156`
 et cette version est fusionnée ici. Les tests unitaires ne remplacent pas la validation

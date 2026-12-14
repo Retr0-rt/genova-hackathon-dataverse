@@ -83,11 +83,17 @@ def summary(samples):
     count = after.get('hk_ingestion_seconds_count', 0) - before.get('hk_ingestion_seconds_count', 0)
     result['ingested_batches'] = count
     result['server_p99_seconds_estimate'] = None
+    result['server_p99_lower_bound_seconds'] = None
+    result['server_p99_overflow'] = False
     if not changed and accepted >= 0 and count > 0 and buckets:
         rank, previous_bound, previous_count = .99 * count, 0.0, 0.0
         for bound, cumulative in sorted(buckets):
             if cumulative >= rank:
-                estimate = previous_bound if bound == float('inf') else previous_bound + (
+                if bound == float('inf'):
+                    result['server_p99_lower_bound_seconds'] = previous_bound
+                    result['server_p99_overflow'] = True
+                    break
+                estimate = previous_bound + (
                     (rank - previous_count) / (cumulative - previous_count) * (bound - previous_bound)
                     if cumulative > previous_count else 0)
                 result['server_p99_seconds_estimate'] = estimate

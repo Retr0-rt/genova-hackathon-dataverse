@@ -277,3 +277,40 @@ La collecte passive des métriques API a été prolongée jusqu'à 19:45. Une se
 collecte à partir de 19:21:56, toutes les 10 s, inclut le compteur officiel obtenu
 par Prometheus depuis le réseau du conteneur. Les rapports finaux seront ajoutés
 après la fin de cette fenêtre ; aucune charge ni aucun redéploiement par cherif.
+
+### A4 — rapprochement avec les mesures client publiées par airkha (`4f4b358`)
+
+Créneau effectivement mesuré : **19:18:01–19:20:10 Casablanca**, API `6c6874a`.
+Commande et paramètres (URL privée conservée hors du dépôt) :
+
+```bash
+python3 KIT/generator-dev/hk2026_generator.py load --url "$API_URL/ingest/batch" \
+  --rate 15000 --duration 30 --batch-size 500 --difficulty 8 --seed "$(date +%s)"
+```
+
+Les 30 s sont l'objectif d'envoi ; airkha mesure **116,699 s d'envoi effectif après
+préparation**. Le générateur et les services partageaient les ressources de la VM.
+
+| Mesure | Résultat constaté | Conclusion |
+|---|---|---|
+| 900 lots de 500 événements, client | 362 réponses `202`, 508 réponses `422`, 30 erreurs de transport | Aucun succès inventé pour les erreurs réseau |
+| Débit confirmé client | 1 551 événements/s | Cible 15 000 non atteinte |
+| p99 client des succès | 9 987,72 ms | Latence élevée |
+| Compteurs serveur, delta | 392 lots / 196 000 événements acceptés, 508 refus de fraîcheur | Les 30 acceptations supplémentaires correspondent à l'écart agrégé des erreurs de transport |
+| p99 serveur | **> 2,5 s**, au-delà de la dernière borne finie | Cible ≤ 50 ms non atteinte ; aucune estimation finie fiable |
+| Santé mesurée par airkha | 61/61 HTTP 200, maximum 753 ms | API disponible pendant cette mesure |
+| Réplication en fin d'essai | 0 objet en attente sur N1/N2/N3 | Pas de retard restant signalé |
+
+Vérification indépendante de cherif par différence entre le premier échantillon C4
+et un instantané après l'envoi : **196 000 événements acceptés, 392 lots mesurés,
+aucun redémarrage API, compteur HTTP 5xx inchangé**. Les 392 nouvelles observations
+sont dans la borne `+Inf` au-delà de 2,5 s : rapport
+`preuves/C4-server-counters-20261214-182811Z.json` et échantillons sources.
+La moyenne sur toute la fenêtre passive, incluant l'attente sans envoi, n'est pas le
+débit effectif du générateur ; utiliser les temps d'airkha pour celui-ci.
+
+Les lots sont horodatés avant leur préparation/envoi ; les 508 refus `clock` restent
+des refus de fraîcheur conformes au contrôle. Ne pas désactiver cette règle pour
+faire passer le test. **Aucune case de validation finale de charge n'est cochée.**
+Le faux positif du marqueur `[SECRET:]` est un point de mesure distinct de ces
+limites de débit et de latence. Le gel de déploiement reste respecté jusqu'à 19:45.

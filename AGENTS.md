@@ -771,6 +771,11 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   utilise `03-secret-leak-batch.json` avec enveloppe fraîche, puis vérifie le compteur
   officiel et le panneau G à 0. Respecter la fenêtre historique de 15 minutes : ne
   pas confondre un ancien maximum A4 et le résultat du nouveau code, ni le dissimuler.
+- Retour A4 d'airkha (`4f4b358`) intégré : commande, temps d'envoi réel, débit client,
+  latences et refus de fraîcheur consignés aussi en Partie 6 de `PREUVES.md`.
+  Confirmation par les compteurs serveur : +196 000 événements / +392 lots, p99
+  strictement au-delà de 2,5 s, aucun 5xx ni redémarrage API dans notre comparaison.
+  La cible de charge est manquée ; ne pas confondre cette limite avec le faux positif G.
 
 ### C3 fait — 19:00:52 Casablanca (18:00:52 UTC) — API `6c6874a`, 61/61
 
