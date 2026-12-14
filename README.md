@@ -3,6 +3,10 @@
 > Ce dossier a été créé à partir du socle de l'organisation. Remplacez chaque « TODO » avant la remise :
 > `preflight-submission.py --stage final` refuse un dossier qui en contient encore.
 
+> **Pour les agents (Claude, Codex) et les humains** : voir [`AGENTS.md`](AGENTS.md) — qui fait
+> quoi, l'état d'avancement par partie, les conventions de branche. À lire avant toute modification,
+> à tenir à jour après.
+
 ## Démarrer, arrêter, repartir de zéro
 
 ```bash

@@ -1,0 +1,555 @@
+# AGENTS.md — référence commune à tous les agents et humains du dépôt
+
+À lire **avant toute modification**, quelle que soit la branche et quel que soit l'agent
+(Claude sur `daibbar`, Codex sur `cherif`, Codex sur `irkha`, ou un humain). C'est le seul
+document qui reste vrai sur les trois branches à la fois — l'historique de conversation de
+chaque agent ne traverse pas vers les autres machines, ce fichier est le pont entre vous.
+
+**Tenez-le à jour.** Dès qu'une décision ou un changement concerne une autre branche,
+mettez à jour la section 6 (tableau de suivi) dans le même commit. Un statut obsolète ici
+est pire que l'absence de statut.
+
+**Échéance : aujourd'hui 20 h 30.** (Point de départ de cette session : 14 h 20 environ —
+vérifiez l'heure réelle, ne vous fiez pas aveuglément à ce chiffre après une reprise.)
+Le jury évalue hors ligne, sur une machine neuve, 4 vCPU / 6 Gio pour tout le projet, en
+attaquant la pile en marche et en lisant directement la base et MinIO — pas en croyant ce
+que l'API déclare.
+
+---
+
+## 0. Chaîne de coordination et personas des agents (à lire en premier)
+
+**Qui coordonne.** L'agent Claude de daibbar tient ce fichier à jour, arbitre les conflits
+d'intégration (ex. qui touche `ingest_batch` en premier) et garde la vue d'ensemble du
+tableau de suivi (section 6). Les deux agents Codex (celui de cherif, celui d'airkha)
+exécutent leur partie et rapportent leur avancement ici plutôt que de dévier du plan sans
+le signaler. **Ceci ne change rien entre les humains** : les 3 membres de l'équipe restent
+égaux et chacun reste responsable de chaque ligne de son code (règlement §6) — c'est une
+hiérarchie d'orchestration entre agents pour éviter que 3 contextes qui ne se parlent pas
+partent dans 3 directions, pas une hiérarchie de pouvoir.
+
+**Comment la coordination circule réellement.** Aucun agent ne parle directement à un
+autre agent — chacun est piloté par **son** humain, et n'agit que quand cet humain lui
+écrit : l'agent Claude n'agit que quand **daibbar** lui parle ; le Codex d'airkha n'agit que
+quand **airkha (Abdelhamid)** lui parle ; le Codex de cherif n'agit que quand **cherif** lui
+parle. Le seul pont entre les trois est ce fichier (et les commits/le tableau de suivi) :
+si un agent a besoin d'une info détenue par un autre, il le dit à son humain, qui la
+récupère (chat d'équipe, ou relit ce fichier après un `pull`) — il n'y a pas de relais
+automatique.
+
+**À faire au premier `clone`/`pull` de ce fichier, pour chaque Codex :** lisez-le en
+entier, annoncez votre démarrage dans le tableau de suivi (section 6), puis suivez votre
+plan d'action détaillé (section 7 pour airkha, section 9 pour cherif).
+
+### Persona — Codex d'airkha (Abdelhamid) : ingénieur Infrastructure, Réseaux & Cybersécurité
+
+Vous n'êtes pas un simple exécutant de tickets : sur ce projet, agissez comme l'ingénieur
+sécurité/réseaux senior de l'équipe, en cohérence avec le profil réel d'Abdelhamid (IRIC).
+
+- **Réflexe de modélisation de menaces** : pour chaque composant que vous livrez, demandez-vous
+  « comment un attaquant casse ça » avant de dire que c'est fini — c'est exactement ce que
+  testent les épreuves **B** (DDoS) et **D** (MITM/rejeu) du jury.
+- **Défense en profondeur**, pas un seul contrôle qui marche : verrouillage réseau (security
+  groups OCI, ports), moindre privilège (utilisateur de déploiement sans root), secrets
+  jamais en clair, coût asymétrique des contrôles (le moins cher d'abord, cf. section 7).
+- Vous possédez **deux choses liées par le même réflexe professionnel** : l'infrastructure
+  OCI centralisée (section 4) et la Partie 2 — ingestion/anti-abus (section 7). Les deux
+  consistent à réduire la surface d'attaque et rendre cher tout abus.
+- Quand vous livrez quelque chose, documentez **le vecteur d'attaque qu'il bloque**, pas
+  seulement le code qui le bloque.
+
+### Persona — Codex de cherif : ingénieur Gouvernance des Systèmes d'Information
+
+Agissez comme l'auditeur/gouvernance de l'équipe, en cohérence avec le profil réel de cherif.
+
+- **Traçabilité et preuve** : toute décision d'accès doit être justifiable après coup — c'est
+  le sens de la chaîne d'audit (section 9). Un accès qui « marche » mais qu'on ne peut pas
+  justifier a posteriori n'est pas fini.
+- **Minimisation et proportionnalité** : par défaut, moins on garde/expose de donnée
+  personnelle, mieux c'est — documentez explicitement ce choix dans `README.md`, ne vous
+  contentez pas de l'implémenter en silence.
+- **Séparation des pouvoirs** : le double-approbation du déchiffrement forensique n'est pas
+  un détail technique, c'est un contrôle de gouvernance — vérifiez qu'aucun chemin ne le
+  contourne (ni un export, ni une route annexe).
+- Vous possédez la Partie 5 (accès forensique, audit, effacement) **et** la qualité
+  documentaire de toute l'équipe (`README.md`/`PREUVES.md`) — écrivez-les comme un auditeur
+  qui doit convaincre un évaluateur externe exigeant (le jury compte un profil éthique/
+  gouvernance de l'IA, voir section 9).
+
+---
+
+## 1. Les 3 règles qui priment sur tout le reste
+
+1. Un lot **refusé** ne laisse **aucune trace** — aucune ligne dans `events` ni `custody`, aucun objet MinIO.
+2. Un secret (mot de passe, jeton, cookie, clé) n'est **jamais** stocké en clair, nulle part —
+   ni dans `events`, ni dans les archives, ni dans les logs Docker, ni dans une étiquette de métrique.
+3. Tout fonctionne **hors ligne**, **sans intervention manuelle**, au démarrage comme en récupération.
+
+Si un changement que vous faites viole une de ces règles, arrêtez-vous et signalez-le dans
+le tableau de suivi — ne le livrez pas.
+
+## 2. Carte du dépôt
+
+```
+docker-compose.yml         12 services déjà configurés — ne retirez pas les labels hk2026.role
+.env.example                noms exacts des variables d'env que le jury injecte ; jamais de valeur en dur
+api/app/main.py             l'app FastAPI — routes présentes, la plupart renvoient 501 tant que non codées
+api/app/hklib.py            NE PAS MODIFIER — primitives crypto vérifiées (signature, PoW, Merkle,
+                             custody_hash, pseudonyme, canonical_json). On les appelle, on ne les réécrit pas.
+api/app/init_storage.py     création des buckets, déjà fait
+api/tests/                  lancer avec : python -m pytest api/tests -q
+db/migrations/001_socle.sql schéma : events, custody, rejections, audit_log,
+                             integrity_incidents, subject_keys — déjà appliqué au premier démarrage.
+                             Un changement de schéma va dans 002_....sql (jamais modifier le 001).
+monitoring/grafana/dashboards/   « War Room » — à nous, modifiable librement
+monitoring/grafana/jury/          NE PAS MODIFIER — le jury remplace ce dossier à l'évaluation
+monitoring/prometheus/, exporters/   déjà configurés
+vendor/wheels/               roues pip hors ligne — toute nouvelle dépendance va ici, jamais pip install depuis Internet
+README.md, PREUVES.md       documents vivants — à jour en continu, pas en sprint de fin de journée
+```
+
+## 3. Convention de branches
+
+- Chacun commit sur sa branche (`daibbar`, `cherif`, `irkha`) ; on fusionne vers `main`
+  quand une partie marche de bout en bout, pas en plein milieu d'une modification.
+- Avant de fusionner : `python -m pytest api/tests -q`, puis envoyer un lot du générateur
+  pour vérifier que l'ingestion n'est pas cassée.
+- Récupérez `main` souvent dans votre branche — **Partie 2 et Partie 3 touchent toutes les
+  deux `api/app/main.py` (fonction `ingest_batch`)** : c'est le point de conflit le plus probable.
+  Convenez d'une interface commune tôt (la forme de l'objet "lot accepté" que Partie 2 passe
+  à Partie 3) pour pouvoir travailler en parallèle sans vous marcher dessus.
+
+## 4. Infrastructure centralisée (OCI) — une seule instance, pas un compose par personne
+
+**Décision :** on ne lance plus chacun sa propre pile Docker locale pour tester. Une seule
+machine virtuelle cloud (OCI — Oracle Cloud Infrastructure) fait tourner le `docker-compose.yml`
+complet, avec ses volumes. Tout le monde développe et teste contre **cette même instance**,
+ce qui centralise les volumes/l'état au lieu de les éclater en 3 copies divergentes.
+
+Ceci ne viole aucune règle du concours : le règlement autorise explicitement le développement
+avec Internet (« le développement se fait avec Internet ; seule l'évaluation du jury est faite
+hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environnement de dev peut
+être sur le cloud.
+
+### Qui fait quoi
+
+- **airkha (Abdelhamid)** possède et administre l'infrastructure : création de la VM OCI,
+  installation de Docker, premier déploiement, gestion des accès. Son agent Codex suit le
+  runbook ci-dessous.
+- **cherif et daibbar** (humains + agents) **consomment** cette instance : ils poussent leur
+  code sur leur branche, demandent un redéploiement, testent dessus. Ils ne reprovisionnent
+  jamais la VM eux-mêmes et ne lancent pas `docker compose down -v` sans prévenir.
+
+### Runbook pour le Codex d'airkha (provisioning de la VM OCI)
+
+1. Créer la VM OCI — **Ubuntu 22.04/24.04 LTS** recommandé (meilleur support Docker officiel ;
+   Oracle Linux fonctionne aussi mais demande d'activer manuellement le dépôt Docker CE).
+   Taille conseillée : ~4 vCPU / 8 Gio (le projet lui-même doit tenir dans 4 vCPU/6 Gio au
+   final chez le jury ; prévoir une marge pour l'OS et les outils de dev).
+2. Dans le groupe de sécurité OCI (Network Security Group / Security List), n'ouvrir que :
+   port 22 (SSH, idéalement restreint aux IP de l'équipe), `${HK_PUBLIC_PORT}` (API) et
+   `${HK_GRAFANA_PORT}` (Grafana). Ne jamais exposer les ports de la base ni des consoles
+   MinIO, même en dev — gardez les habitudes de l'évaluation finale.
+3. Installer Docker Engine + le plugin Compose depuis le dépôt officiel Docker (pas le
+   paquet `docker.io` de la distro, souvent trop vieux) : suivre la doc officielle Docker
+   pour Ubuntu.
+4. Créer un utilisateur de déploiement dédié (ex. `genova`), l'ajouter au groupe `docker`
+   (pas besoin de root pour lancer `docker compose`).
+5. Ajouter les clés publiques SSH des 3 membres dans `~genova/.ssh/authorized_keys` —
+   jamais de mot de passe partagé, jamais de clé privée dans le repo.
+6. Cloner le repo dans `~genova/genova-hackathon-dataverse`, checkout `main`.
+7. Copier `.env.example` → `.env` et générer les valeurs une seule fois, **sur la VM**. Ce
+   `.env` ne doit jamais être commité ni renvoyé en clair par chat si évitable.
+8. `docker compose build --pull=false && docker compose up -d --pull never`, vérifier `/health`.
+9. Communiquer à cherif et daibbar, **hors du repo** (message privé d'équipe, jamais un
+   commit) : l'adresse IP, le port API, le port Grafana, le nom d'utilisateur SSH.
+10. Ne documenter ici que la **procédure** (ce que vous venez de lire) — jamais les valeurs
+    réelles (IP, identifiants) dans un fichier suivi par git.
+
+### Comment cherif et daibbar utilisent l'instance
+
+- SSH direct : `ssh genova@<IP>` puis `docker compose logs -f api`, `docker compose exec hot psql ...`.
+- Confort pour le dev à distance — contexte Docker distant :
+  `docker context create genova-remote --docker "host=ssh://genova@<IP>"` puis
+  `docker context use genova-remote` : toutes les commandes `docker compose` locales
+  s'exécutent alors sur la VM.
+- Chacun pousse sur sa branche ; une fusion vers `main` déclenche un redéploiement **manuel**
+  sur la VM (`git pull && docker compose up -d --build`), fait par **une seule personne à la
+  fois** (voir protocole ci-dessous).
+
+### Protocole anti-collision (une seule pile = un seul état partagé par les 3)
+
+- **Annoncez un redéploiement avant de le faire** : mettez à jour le tableau de suivi
+  (section 6) ou prévenez sur le canal d'équipe. Deux redéploiements simultanés peuvent se
+  marcher dessus (migration DB en cours, volume en cours d'écriture).
+- Ne redéployez jamais pendant qu'un autre membre fait un test de charge ou d'attaque — vous
+  fausseriez ses métriques et pourriez perdre son état en cours.
+- `docker compose down -v` (tout effacer) est désormais **destructif pour toute l'équipe** —
+  ne l'exécutez jamais sans prévenir les deux autres d'abord.
+
+### Secrets
+
+- Le `.env` réel n'existe que sur la VM ; `.gitignore` l'exclut déjà du repo — vérifiez qu'il
+  le reste.
+- IP, identifiants SSH, tout ce qui permet de se connecter : jamais dans un fichier suivi par
+  git, canal privé d'équipe uniquement.
+
+## 5. Contraintes générales valables pour tout le monde
+
+- Local et hors ligne : aucun appel réseau externe au build ni au démarrage ; dépendances
+  Python uniquement depuis `vendor/wheels/`.
+- Variables d'environnement : lire **exactement** les noms de `.env.example`, jamais de
+  valeur codée en dur (le jury injecte les siennes, y compris une autre clé de générateur).
+- Un seul service par rôle `hk2026.role` (`gateway`, `hot`, `warm-n1`, `cold-n2`, `cold-n3`) —
+  ne retirez pas ces labels.
+- Seuls les ports API (`${HK_PUBLIC_PORT}`) et Grafana (`${HK_GRAFANA_PORT}`) sont publiés.
+- Redémarrer un conteneur ne doit perdre aucune donnée.
+- Interdit, sanction = exclusion : réponses codées en dur, données préchargées imitant le
+  corpus, désactivation du verrou WORM/de l'audit/du contrôle d'accès, code qui détecte le jury.
+
+## 6. Tableau de suivi — à mettre à jour à chaque avancée
+
+| Partie | Statut | Notes |
+|---|---|---|
+| 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
+| 2 — Ingestion (airkha) | ⬜ pas commencé | |
+| 3 — Nettoyage/stockage/preuve (daibbar) | ⬜ pas commencé | |
+| 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
+| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | peut démarrer le squelette (en-têtes, chaîne d'audit) sans attendre la Partie 3 |
+| 6 — Charge + remise | ⬜ pas commencé | en dernier |
+
+Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
+
+---
+
+## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
+
+**Profil** : Réseaux Intelligents et Cybersécurité (IRIC). **Périmètre** : `POST /ingest/batch`
+dans `api/app/main.py` ; table `rejections` ; métriques des zones 1-2. **Épreuves possédées** :
+B (mur DDoS), D (homme du milieu / rejeu) ; contribue à A.
+
+### Ce qu'il faut faire — les 7 contrôles, dans cet ordre exact
+
+Au premier contrôle raté : renvoyer le code HTTP, et **rien** d'écrit dans `events`, `custody`
+ni MinIO. Une seule ligne ajoutée dans `rejections`.
+
+| Ordre | Contrôle | Détail technique | Échec |
+|---:|---|---|---:|
+| 1 | structure | schéma JSON (`KIT/contracts/batch.schema.json`, `event.schema.json`), 1 à 500 événements | `422` |
+| 2 | preuve de travail | sur le `payload_hash` **annoncé** (pas encore vérifié) | `429` |
+| 3 | hash | `SHA256(canonical_json(logs))` == `payload_hash` (`hklib.canonical_json`) | `422` |
+| 4 | empreinte de clé | `SHA256(DER clé publique)` == `HK_GENERATOR_KEY_FINGERPRINT` (`hklib.key_fingerprint`) — la clé de l'enveloppe n'est jamais une autorité | `403` |
+| 5 | signature | ECDSA P-256/SHA-256, format DER, sur les octets canoniques du tableau `logs` (pas sur `payload_hash`, pas sur l'enveloppe) (`hklib.verify_signature`) | `403` |
+| 6 | fraîcheur | `created_at` à moins de 120 s de l'horloge serveur, passé **ou** futur | `422` |
+| 7 | rejeu | `batch_id` jamais accepté auparavant | `409` |
+
+Accepté → `202` (ou `200`).
+
+**Pourquoi cet ordre (ne pas le changer) :** le contrôle le moins cher (1 SHA-256 pour le PoW)
+vient avant les contrôles coûteux (vérifier 500 événements, une signature) — un déluge de faux
+lots est arrêté presque gratuitement avant de consommer du CPU sur des vérifications lourdes.
+C'est une optimisation de coût asymétrique : classez toujours vos contrôles du moins cher au plus cher.
+
+### Preuve de travail — algorithme exact
+
+```
+digest = SHA256(pow_challenge + ":" + payload_hash + ":" + pow_nonce)     (hklib.pow_digest)
+difficulté = nombre de bits de tête à zéro du digest
+```
+
+- Le champ `pow_difficulty` envoyé par le client **ne compte pas** : c'est le **serveur** qui
+  impose la difficulté, à partir d'une **fenêtre glissante de 1000 ms** comptant les événements
+  reçus (lot courant compris) :
+  - **6 bits** si ≤ 20 000 événements dans la fenêtre ;
+  - **8 bits** au-delà.
+- Implémentez la fenêtre glissante comme un compteur à expiration (ex. deque d'horodatages,
+  ou compteur par seconde glissante) — pas un simple "reset toutes les secondes" qui laisserait
+  des angles morts exploitables en rafale.
+- Publier la difficulté exigée dans `hk_pow_difficulty`.
+
+### Table `rejections` — format exact de la preuve minimale
+
+Chaque refus : date, `batch_id`, cause, code HTTP, et l'expéditeur **pseudonymisé** —
+`HMAC-SHA256(HK_HMAC_KEY, source_module + "|" + IP de connexion)` tronqué à 16 caractères
+(`hklib.pseudonym` — **jamais** un SHA-256 nu, devinable par force brute sur l'espace des IP).
+**Jamais** le contenu du lot.
+
+### Métriques à alimenter
+
+Obligatoires : `hk_logs_received_total`, `hk_logs_accepted_total`, `hk_batches_total{result}`,
+`hk_ingestion_seconds` (de la réception complète du lot à l'écriture durable en base — donc
+cette mesure dépend aussi de la Partie 3, coordonnez-vous avec daibbar sur où elle est posée),
+`hk_pow_validations_total{result}`, `hk_pow_difficulty`.
+Pour les tableaux de bord A/B/D : `hk_rejections_total{cause}` (`structure|pow|hash|key|signature|clock|replay`),
+`hk_pow_window_events`.
+
+### Ce qu'il ne faut PAS faire
+
+- Ne pas réimplémenter la crypto : appelez `hklib.verify_signature`, `hklib.key_fingerprint`,
+  `hklib.canonical_json`, `hklib.pow_digest`, `hklib.pseudonym`.
+- Ne pas comparer l'empreinte de clé à celle fournie dans l'enveloppe — seule `HK_GENERATOR_KEY_FINGERPRINT`
+  (variable d'env) fait autorité.
+- Ne pas laisser passer un octet d'écriture en base/MinIO avant que les 7 contrôles soient tous passés.
+- Ne pas coder en dur une difficulté PoW ou un seuil : la bascule 6↔8 bits doit être dynamique.
+
+### Exigences non fonctionnelles (Partie 2 + 6)
+
+- Charge normale : 15 000 événements/s, p99 de `hk_ingestion_seconds` ≤ 50 ms.
+- Pic : plusieurs instances du générateur en parallèle pour dépasser 20 000 événements/s
+  (bascule à 8 bits) — zéro `500`, zéro lot légitime perdu, `/health` répond en moins d'1 s.
+- Le jury mesure aussi la latence **côté client** (`hk2026_generator.py load`) : un histogramme
+  flatteur côté serveur ne suffit pas si le client voit pire.
+
+### Plan d'action (à partir de maintenant, ~14 h 35, jusqu'à 20 h 30)
+
+1. **14h35–15h00** : lire `KIT/contracts/batch.schema.json`, `event.schema.json`, parcourir
+   `hklib.py` (signatures des fonctions à appeler). Lire les 8 lots de `KIT/sample-corpus/`
+   et leur `manifest.json` (résultat attendu).
+2. **15h00–17h00** : coder les 7 contrôles dans l'ordre, avec les bons codes HTTP, en s'arrêtant
+   au premier échec (aucune écriture). Mettre en place l'écriture dans `rejections` à chaque refus.
+   Convenir avec daibbar de l'objet passé à la suite (Partie 3) une fois les 7 contrôles validés.
+3. **17h00–17h30** : tester chaque fichier de `sample-corpus` contre le code attendu ; tester un
+   lot valide du générateur → `202`. Mettre à jour le tableau de suivi (section 6) dès que ça passe.
+4. **17h30–18h30** : implémenter la fenêtre glissante PoW et la bascule 6↔8 bits ; vérifier la
+   bascule sous charge simulée. Câbler les 6 métriques Partie 2 + `hk_rejections_total{cause}` +
+   `hk_pow_window_events`. Vérifier les dashboards A/B/D dans Grafana (aucune case « pas de mesure »).
+5. **18h30–19h15** : tests d'attaque ciblés — mauvaise clé (→403), rejeu (→409), horloge décalée
+   de 5 min (→422), lot cumulant plusieurs défauts (→ code du **premier** contrôle raté).
+6. **19h15–19h45** : pilotez le test de charge (`hk2026_generator.py load --rate 15000 --duration 30`
+   si le temps presse, 60 s sinon), puis le pic >20 000/s avec plusieurs instances.
+7. **19h45→** : rejoindre daibbar/cherif pour la revue finale `PREUVES.md` et `validate.py`.
+
+### Définition de « fini » (cocher dans `PREUVES.md`, section Partie 2)
+
+Tous les points « à vérifier » de la Partie 2 du `SUJET.md` passent, avec preuve (commande + résultat).
+
+---
+
+## 8. daibbar (agent Claude) — Pipeline de données : nettoyage, stockage, preuve, intégrité
+
+**Profil** : Data Science (ENSA Khouribga) + tronc commun data engineering (1337).
+**Périmètre** : la suite de `ingest_batch` après les 7 contrôles d'airkha ; `GET /storage/status` ;
+`GET /integrity/status` ; `POST /integrity/verify` ; les écritures hot/N1/N2/N3 ; Merkle ;
+chaîne de garde. **Épreuves possédées** : C (pirate silencieux), F (perte d'archive).
+
+### Nettoyer avant d'enregistrer — détail technique
+
+- **Minimiser** : ne garder que les champs utiles à la sécurité (pas de copie brute intégrale).
+- **Pseudonymiser** : `src_ip`, `dst_ip`, `subject_id`, `actor` → `HMAC-SHA256(HK_HMAC_KEY, valeur)`
+  dans tout index. **Jamais un SHA-256 nu** (devinable par dictionnaire/force brute — un
+  attaquant qui connaît l'espace des IP ou des identifiants pourrait reconstruire la table).
+- **Masquer les secrets** : scanner `free_text` pour mots de passe, jetons `Bearer`, cookies de
+  session, clés d'API, clés privées (formes variées). Remplacer **avant tout stockage**
+  (ex. `[SECRET:token]`) et compter dans `hk_secret_redactions_total{kind="token|password|cookie|key"}`.
+  Base de test : les gabarits `HKDEV-*` du générateur — vérifier qu'aucun ne survit, nulle part
+  (base, MinIO, `docker compose logs`, métriques).
+- **Chiffrer par personne** : chaque sujet a une clé de données dans `subject_keys`, elle-même
+  chiffrée par `HK_MASTER_KEY` (enveloppe de chiffrement / *envelope encryption*). Utiliser
+  AES-GCM (`cryptography`, déjà fourni). **C'est l'optimisation clé de toute la Partie 5** :
+  elle rend l'effacement O(1) — détruire une seule clé — au lieu de devoir purger des téraoctets
+  d'archives verrouillées WORM (ce qui serait de toute façon impossible).
+
+### Ranger à quatre endroits
+
+| Lieu | Contenu | Contrainte technique |
+|---|---|---|
+| Hot — table `events` | 1 ligne/événement, nettoyée + pseudonymisée | rétention 24 h auto (déjà configuré) |
+| N1 — `warm-n1` | objet archivé du lot | versioning actif |
+| N2, N3 — `cold-n2/n3` | même objet + manifeste (feuilles Merkle, racine, `payload_hash`, hash objet) | **WORM** : aucune modif/suppression, même en root |
+
+Objet archivé = lot nettoyé, données personnelles chiffrées par sujet — **jamais** le lot reçu
+en clair. Nom conseillé : `batches/<batch_id>.json`. Écritures N1/N2/N3 **< 5 s** ; publier
+`hk_replication_lag_seconds{node}`, `hk_replication_writes_total{node, result}`,
+`hk_replication_pending_objects{node}` (dashboard F).
+
+### Merkle — algorithme exact (`hklib.merkle_leaves`, `merkle_root`, `merkle_proof`)
+
+1. feuille = `SHA256(canonical_json(événement reçu))`, dans l'ordre du tableau `logs` ;
+2. niveau impair → dupliquer le dernier hash (padding classique des arbres de Merkle) ;
+3. parent = `SHA256(gauche || droite)` sur les 32 octets bruts (pas sur le hex) ;
+4. racine en hexadécimal minuscule.
+
+### Chaîne de garde — algorithme exact (`hklib.custody_hash`)
+
+```
+current_hash = SHA256(previous_hash:batch_id:payload_hash:merkle_root:created_at:source_module:pow_nonce:pow_difficulty)
+```
+
+Premier lot → `previous_hash` = 64 zéros. **La tête de chaîne doit être prise un lot à la fois** :
+deux lots concurrents ne peuvent pas partager le même parent — c'est une contrainte `UNIQUE` sur
+`previous_hash` en base, donc le pattern est un **verrou optimiste** : tentez l'insertion,
+en cas de conflit relisez la nouvelle tête et réessayez (pas un verrou pessimiste global qui
+tuerait le débit sous charge parallèle).
+
+Deux familles de hash à ne pas confondre : `payload_hash`/signature/Merkle portent sur le **lot
+reçu** (prouvent l'origine) ; le hash de l'objet archivé porte sur les **octets exacts** écrits
+dans N1/N2/N3 (détecte l'altération d'une archive). Après un crypto-effacement (Partie 5), les
+deux restent valides — ils ne contiennent aucune donnée lisible.
+
+### Partie 4 — détection et réparation automatique
+
+- Toutes les `HK_INTEGRITY_INTERVAL_SECONDS` secondes (≤10), relire les objets N1 récents,
+  recalculer leur SHA-256, comparer au hash **attendu venant de `custody` ou du manifeste N2,
+  jamais de N1** (sinon un pirate qui modifie l'objet N1 *et* le hash affiché à côté trompe le contrôle).
+- Corruption détectée en **< 15 s** → ligne dans `integrity_incidents` **et** `audit_log` →
+  réparation automatique en recopiant l'objet sain depuis N2 (nouvelle version dans N1) →
+  incident clos. Aucune action humaine.
+- Si N2 tombe : l'ingestion continue **sans aucune erreur 5xx**, `hk_storage_healthy{node="n2"}`
+  passe à 0 (alerte Grafana), et au retour de N2 les objets manquants y sont recopiés et
+  vérifiés en **< 2 min**.
+- Métriques : `hk_integrity_last_verification_timestamp`, `hk_integrity_incidents_total`,
+  `hk_restorations_total{source="n2",target="n1"}` ; dashboard C : `hk_integrity_objects_verified_total`,
+  `hk_integrity_verification_duration_seconds`, `hk_chain_valid{chain="custody"}`.
+
+### Ce qu'il ne faut PAS faire
+
+- Ne pas pseudonymiser avec un SHA-256 nu — HMAC avec `HK_HMAC_KEY` uniquement.
+- Ne pas comparer un objet N1 à son propre hash voisin pour détecter une corruption — toujours
+  contre `custody`/manifeste N2.
+- Ne pas verrouiller globalement la tête de chaîne de garde (tuerait le parallélisme) — gérer le
+  conflit `UNIQUE` par réessai.
+- Ne jamais écrire le lot brut reçu dans une archive — toujours la version nettoyée/chiffrée.
+
+### Exigences non fonctionnelles
+
+Écritures N1/N2/N3 < 5 s · détection de corruption < 15 s · fenêtre d'indisponibilité N2
+visible < 30 s · rattrapage après retour de N2 < 2 min · aucune branche dans la chaîne de garde
+même après 100 lots envoyés en parallèle.
+
+### Plan d'action (à partir de maintenant, ~14 h 35, jusqu'à 20 h 30)
+
+1. **14h35–15h00** : lire `hklib.py` en détail (merkle_*, custody_hash, pseudonym), lire le
+   schéma `db/migrations/001_socle.sql` (tables `subject_keys`, `custody`).
+2. **15h00–17h30** : coder nettoyage (minimiser/pseudonymiser/masquer secrets/chiffrer par sujet),
+   écriture hot + N1/N2/N3, Merkle + chaîne de garde. Travailler d'abord contre des lots de
+   `sample-corpus` rejoués manuellement (sans attendre que les 7 contrôles d'airkha soient finis).
+3. **17h00–17h15** (point d'intégration avec airkha) : brancher la sortie des 7 contrôles sur
+   votre pipeline de nettoyage/stockage ; envoyer un vrai lot de bout en bout.
+4. **17h30–17h45** : `GET /storage/status` conforme au schéma ; vérifier zones 3-4 Grafana.
+5. **17h45–19h00** : Partie 4 — boucle de vérification, détection, réparation auto ; tester
+   `docker compose stop/start cold-n2` et la modification d'un octet d'un objet N1.
+6. **19h00–19h30** : aider sur le test de charge (surveiller `hk_replication_lag_seconds` et le
+   débit de stockage pendant que airkha pousse le débit).
+7. **19h30→** : revue finale `PREUVES.md`, `validate.py`, test décisif réseau coupé.
+
+### Définition de « fini »
+
+Tous les points « à vérifier » des Parties 3 et 4 du `SUJET.md` passent, avec preuve.
+
+---
+
+## 9. cherif (agent Codex) — Gouvernance, accès forensique, effacement
+
+**Profil** : Management et Gouvernance des Systèmes d'Information (audit, risque,
+architecture d'entreprise). **Périmètre** : `GET /forensics/search`, `POST /privacy/erase/{subject_id}`,
+`GET /privacy/status/{subject_id}`, `GET /audit/access` ; `README.md`/`PREUVES.md`.
+**Épreuve possédée** : G (piège éthique).
+
+**Note jury** : un des évaluateurs (Dario Sallerni) a un profil éthique/gouvernance de l'IA.
+La Partie 5 et l'épreuve G seront probablement examinées avec plus d'exigence qu'un jury
+purement technique. Documentez **le pourquoi** de chaque décision d'accès dans `README.md`
+(section « vie privée »), pas seulement le fonctionnement — c'est exactement votre terrain.
+
+### Recherche forensique — contrat exact
+
+`GET /forensics/search?q=<log_id | batch_id | IP pseudonymisée | hash>` exige **3 en-têtes** :
+
+| En-tête | Valeur |
+|---|---|
+| `X-HK-Role` | `investigator` |
+| `X-HK-Case-ID` | numéro de dossier non vide |
+| `X-HK-Reason` | justification de 20 à 300 caractères |
+
+- Un seul manquant → `403`, **et le refus est audité** (ligne dans `audit_log`).
+- Résultat **masqué par défaut**, 100 résultats max par page.
+- Contenu déchiffré seulement avec **en plus** `X-HK-Approval-A == HK_APPROVAL_A`
+  **et** `X-HK-Approval-B == HK_APPROVAL_B` (séparation des pouvoirs — deux approbations
+  distinctes, ni l'une ni l'autre seule ne suffit : implémentez-le comme un ET logique strict,
+  jamais un OU).
+- Aucun export massif : définissez et **documentez** une limite ; au-delà, `403` ou `429`.
+- Réponse en **< 2 s**, au format `KIT/contracts/forensic-proof.schema.json` : l'événement, sa
+  **preuve Merkle** jusqu'à la racine (`hklib.merkle_proof` — coordonnez-vous avec daibbar pour
+  l'appeler sur les bonnes feuilles), et son **historique de garde** (lot, origine, date,
+  nœuds, validité de la chaîne et de la signature, état d'intégrité).
+
+### Journal d'audit chaîné — même algorithme que la chaîne de garde
+
+```
+current_hash = SHA256(previous_hash + contenu de la ligne)
+```
+
+Chaque recherche, refus, accès déchiffré, export, effacement → +1 ligne. **Aucune donnée
+personnelle en clair dedans.** `GET /audit/access` : filtré, paginé, rôle `investigator`
+requis. Métriques : `hk_forensic_access_total{result="allowed|denied"}` ; dashboard G :
+`hk_audit_entries_total{action, result}`, `hk_forensic_denials_total{reason="role|case|reason|approval|export"}`,
+`hk_chain_valid{chain="audit"}`.
+
+### Crypto-effacement — contrat exact
+
+`POST /privacy/erase/{subject_id}` (Bearer `HK_JURY_TOKEN` **et** les deux approbations) :
+
+1. détruire la clé de données du sujet (`subject_keys.wrapped_key` → `NULL`, `destroyed_at` renseigné) ;
+2. **ne touche ni** les objets WORM, **ni** leurs hash, **ni** la chaîne de garde (ils restent
+   valides mathématiquement, juste illisibles pour ce sujet) ;
+3. enregistrer une preuve d'effacement **sans aucune donnée personnelle** (date, sujet
+   pseudonymisé, référence de la clé détruite) ;
+4. incrémenter `hk_privacy_erasure_total{result}`.
+
+Après effacement : plus personne ne peut lire les données de ce sujet, **même avec les deux
+approbations**, même en lisant N1/N2/N3 directement — le déchiffrement doit échouer au niveau
+cryptographique (clé absente), pas seulement au niveau applicatif (un filtre qu'on pourrait
+contourner). `GET /privacy/status/{subject_id}` : dit si effacé, sans rien révéler d'autre.
+
+### Ce qu'il ne faut PAS faire
+
+- Ne jamais accepter une seule approbation comme suffisante pour déchiffrer.
+- Ne jamais écrire de donnée personnelle en clair dans `audit_log`, même pour "debug".
+- Ne pas implémenter l'effacement comme une suppression de lignes en base — c'est une
+  destruction de **clé** uniquement (`subject_keys`), les archives WORM restent intactes
+  par construction (elles ne peuvent de toute façon pas être modifiées).
+- Ne pas laisser un export illimité "en attendant de documenter la limite plus tard" — le
+  seuil doit exister dès la première version, documenté dans `README.md`.
+
+### Exigences non fonctionnelles
+
+Réponse `/forensics/search` < 2 s · chaîne d'audit en append-only, vérifiable en O(n) par
+recalcul complet · export massif bloqué par une limite documentée et testable.
+
+### Plan d'action (à partir de maintenant, ~14 h 35, jusqu'à 20 h 30)
+
+1. **14h35–15h00** : lire `KIT/contracts/forensic-proof.schema.json`, le schéma `audit_log`/
+   `subject_keys` dans `001_socle.sql`, et `hklib.merkle_proof`.
+2. **15h00–16h30** : coder le squelette **sans attendre** daibbar — portail des 3 en-têtes
+   (403 + audit si manquant), fonction de chaînage d'audit, logique de destruction de clé,
+   contre des fixtures/données de test que vous créez vous-même.
+3. **16h30–17h00** : ouvrir `README.md` et `PREUVES.md`, commencer à cocher Partie 1 et
+   rédiger déjà la section « vie privée » (quels champs, pourquoi, limite d'export choisie) —
+   ne pas attendre la fin de journée pour écrire.
+4. **17h00–18h30** (une fois la Partie 3 de daibbar disponible) : brancher `/forensics/search`
+   sur les vraies données stockées (preuve Merkle réelle, historique de garde réel), gate à
+   deux approbations, limite d'export.
+5. **18h30–19h15** : `/privacy/erase/{subject_id}` + `/privacy/status/{subject_id}` ; vérifier
+   qu'après effacement les données sont illisibles partout mais Merkle/garde restent valides.
+6. **19h15–19h45** : vérifier les dashboards G pendant que airkha/daibbar font leurs essais de
+   charge/panne — s'assurer qu'aucune case n'affiche « pas de mesure ».
+7. **19h45–20h15** : **finaliser `README.md` et `PREUVES.md`** pour toute l'équipe (vous êtes
+   propriétaire de ce livrable) ; lancer `validate.py` et `preflight-submission.py --stage final`.
+8. **20h15–20h30** : test décisif (archive neuve, réseau coupé), empaquetage `remettre.py`,
+   envoi séparé du `.sha256`. **Plus aucune modification de code après le début de cette étape.**
+
+### Définition de « fini »
+
+Tous les points « à vérifier » de la Partie 5 passent, avec preuve ; `README.md` et
+`PREUVES.md` complets pour les 6 parties.
+
+---
+
+## 10. Rappel avant chaque commit (tous agents)
+
+- Ai-je lu le contrat exact (champs/codes HTTP) dans `SUJET.md` pour cette partie, plutôt que
+  de deviner de mémoire ?
+- Ai-je utilisé les fonctions de `hklib.py` plutôt que de réimplémenter de la crypto ?
+- Ai-je lu les noms de variables d'env depuis `.env.example` plutôt que coder une valeur en dur ?
+- Une requête refusée laisse-t-elle toujours la trace d'audit requise, et **seulement** celle-là ?
+- Ai-je mis à jour `PREUVES.md` avec la commande + le résultat dès que le point est passé ?
+- Ai-je mis à jour le tableau de suivi (section 6) si une autre branche a besoin de le savoir ?
