@@ -1,0 +1,24 @@
+{
+  "own_rows": 3,
+  "raw_secret_markers": 0,
+  "exact_redacted_placeholder_rows": 3,
+  "current_detector_matches": 3,
+  "detector_after_placeholder_stripping": 0,
+  "synthetic_select_cases": [
+    {
+      "case": "placeholder",
+      "current_match": true,
+      "after_placeholder_stripping": false
+    },
+    {
+      "case": "synthetic_password",
+      "current_match": true,
+      "after_placeholder_stripping": true
+    },
+    {
+      "case": "marker_plus_password",
+      "current_match": true,
+      "after_placeholder_stripping": true
+    }
+  ]
+}

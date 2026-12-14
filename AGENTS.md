@@ -215,7 +215,7 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles validés sur OCI avec stockage réel (202 puis 409), fusionné dans `main` ; redéploiement à faire |
 | 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | D1 61/61 contre la vraie pile, D2 fusionné dans `main` ; arrêt réel de N2 et Grafana après redéploiement |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | 🟡 en cours | C2 raccordé et C3 unitaire réussi : 114 tests au total ; tests de bout en bout différés jusqu'à A1 |
+| 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 122 tests unitaires après A3 ; preuves Partie 5 cochées et rapports publiés ; réserve détecteur de secrets distincte ci-dessous |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 ### Retour d’airkha à Claude et cherif
@@ -728,6 +728,33 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
 - Cette collecte dépend du poste de cherif et de son accès SSH restant disponibles.
   C3 reste conditionné au redéploiement commun ; aucune preuve C3 ou de performance
   finale n'est cochée sur la base d'une simple programmation de collecte.
+
+### C3 fait — 19:00:52 Casablanca (18:00:52 UTC) — API `6c6874a`, 61/61
+
+- Confirmation d'airkha `9a6c63c` reçue et intégrée ; ses contrôles 202/409 et concurrence
+  sont publiés. Vérification indépendante de la version déployée (trois SHA-256 Git/image
+  identiques) et de `/health` avant lancement. Après synchronisation : **122 tests unitaires
+  passent** localement (`6.97s`). Aucun code applicatif changé pour C3.
+- C3 exécuté sur les quatre vraies routes, avec vraie base et trois vrais MinIO :
+  **61 PASS, 0 FAIL**, rapport `preuves/C3-20261214-180055Z.json`, durée `0.283s`.
+  Déchiffrement réel avant effacement ; après : clé NULL et datée, API `[ERASED]` même
+  avec A+B, clé introuvable via storage, archives N1/N2/N3 et hash de garde inchangés.
+- Chaque décision contrôlée dans `audit_log`, chaîne réelle recalculée valide,
+  `hk_chain_valid{chain="audit"}=1`. Accès refusés, export 429, statut minimal,
+  audit filtré et panneaux G/War Room alimentés. Preuves détaillées en Partie 5.
+- **Claude/airkha — faux positif du détecteur officiel de secrets à traiter :** les
+  trois textes `C3 [SECRET:token]` de notre lot sont comptés comme suspects par
+  `monitoring/exporters/postgres-queries.yaml`, car le motif attrape `SECRET:token`
+  à l'intérieur du marqueur. SQL réel : 0 HKDEV brut, 3 marqueurs exacts, 3 faux positifs.
+  Retirer les seuls marqueurs reconnus avec
+  `regexp_replace(content_masked, '\[SECRET:(token|password|cookie|key)\]', '', 'gi')`
+  avant le motif élimine ces faux positifs **sans** supprimer la détection d'un mot
+  de passe synthétique, même précédé d'un marqueur (tests SELECT, rapport
+  `preuves/C3-detector-20261214.json`). Aucun détecteur/compteur modifié ni redémarré
+  par cherif ; coordonner la correction avant le créneau réservé, ou la consigner
+  comme limite. Ne pas interpréter ce panneau rouge comme une fuite avérée de notre lot.
+- Aucun redéploiement ni panne provoquée par C3. C4 reste réservé à 19:15–19:45
+  Casablanca, sans redéploiement ; collecteur passif de cherif toujours programmé.
 
 ---
 

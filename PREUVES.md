@@ -168,14 +168,44 @@ et l'affectation du singleton dans `lifespan` diffèrent de `019a656`.
 Les cases exigeant des lignes SQL, des objets WORM et des mesures Grafana réels restent
 ouvertes : tests de bout en bout différés jusqu'à A1, aucun déploiement effectué par cherif.
 
-- [ ] sans rôle, dossier ou justification : `403` et une ligne d'audit
-- [ ] avec les trois en-têtes : résultat masqué, preuve Merkle valide, historique de garde
-- [ ] une seule approbation : pas de contenu déchiffré ; deux : contenu déchiffré, audité
-- [ ] export massif refusé
-- [ ] après effacement : données du sujet illisibles partout, Merkle et chaîne de garde toujours valides
-- [ ] l'effacement exige les deux approbations et laisse une preuve consultable
-- [ ] chaîne `audit_log` recalculée intacte ; zone 5 de Grafana alimentée
-- [ ] tableau de bord G : accès refusés, exports bloqués, personnes effacées, « journal d'audit intact » affichés
+### C3 réel — 14/12 à 19:00:52 Casablanca (18:00:52 UTC), version déployée `6c6874a`
+
+**61 contrôles réussis, 0 échec, durée du scénario : 0,283 s.** Rapport complet :
+`preuves/C3-20261214-180055Z.json`. Exécution de `scripts/c3_forensics.py` sur le
+Python de l'image API, en vrai HTTP vers `127.0.0.1:8080`, puis vérifications directes
+sur PostgreSQL et les trois MinIO. Commande dans le dossier du dépôt de la VM :
+
+```bash
+docker compose exec -T api python - --deployment 6c6874a < scripts/c3_forensics.py
+```
+
+Le script a été transmis sur stdin depuis le poste de cherif, sans changer les fichiers
+ni redéployer la VM. Les SHA-256 des fichiers déployés `main.py`, `forensics.py` et
+`ingestion.py` ont été comparés aux blobs Git de `6c6874a` et correspondent.
+Un seul lot synthétique de trois événements est créé ; seule sa propre clé de sujet
+est détruite. Références techniques conservées dans le rapport (batch/log/pseudonymes).
+
+- [x] sans rôle, dossier ou justification : `403` et une ligne d'audit — *3 refus et 3 vérifications directes d'audit (C3)*
+- [x] avec les trois en-têtes : résultat masqué, preuve Merkle valide, historique de garde — *contenu `[MASKED]`, preuve recalculée et chaîne de garde valide (C3)*
+- [x] une seule approbation : pas de contenu déchiffré ; deux : contenu déchiffré, audité — *A seul et B seul refusés ; A+B déchiffre le vrai contenu avant effacement ; secret toujours masqué (C3)*
+- [x] export massif refusé — *10e requête à limite 100 : `429`, avec motif `export` en audit ; aucun quota réinitialisé (C3)*
+- [x] après effacement : données du sujet illisibles partout, Merkle et chaîne de garde toujours valides — *`wrapped_key IS NULL`, `destroyed_at IS NOT NULL`, lecture de clé impossible, API `[ERASED]` avec A+B ; SHA-256 des trois archives et quatre hash de garde inchangés (C3)*
+- [x] l'effacement exige les deux approbations et laisse une preuve consultable — *jeton absent/invalide et approbations absentes refusés sans détruire la clé ; succès audité et retrouvé par `/audit/access?action=erase&result=success` (C3)*
+- [x] chaîne `audit_log` recalculée intacte ; zone 5 de Grafana alimentée — *`audit.verify_chain` réel retourne vrai ; compteurs War Room non vides dans Prometheus, rapport de monitoring ci-dessous*
+- [x] tableau de bord G : accès refusés, exports bloqués, personnes effacées, « journal d'audit intact » affichés — *dashboard `hk2026-jury-g` servi par Grafana ; requêtes des quatre panneaux non vides : refus > 0, exports > 0, effacés = 1, audit = 1*
+
+Monitoring : `preuves/C3-monitoring-20261214.json` contient les réponses Prometheus et
+la confirmation du dashboard G via l'API Grafana. Les incréments glissants sont des
+estimations Prometheus, pas des comptes entiers du scénario.
+
+**Point distinct à corriger côté détecteur de secrets :** le panneau G « secrets suspects »
+atteint 3 sur notre lot, car l'expression du kit reconnaît le mot `SECRET:token` dans
+le marqueur de remplacement `[SECRET:token]`. Vérification SQL sur nos seules lignes :
+3 lignes exactement `C3 [SECRET:token]`, **0 marqueur brut HKDEV**, 3 faux positifs du
+détecteur ; après retrait des seuls marqueurs connus, 0 suspect. Tests SELECT sur un
+mot de passe synthétique et un marqueur suivi d'un mot de passe : ils restent détectés.
+Preuve : `preuves/C3-detector-20261214.json`. Aucun compteur ni détecteur n'a été modifié
+pour masquer cette observation ; la case Partie 3 « suspects = 0 » reste ouverte.
 
 ## Partie 6 — Tenir la charge et remettre
 

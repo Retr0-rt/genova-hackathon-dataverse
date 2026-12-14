@@ -1,0 +1,321 @@
+{
+  "stage": "C3",
+  "deployment": "6c6874a",
+  "started_at": "2026-12-14T18:00:52.411830Z",
+  "checks": [
+    {
+      "name": "fresh_synthetic_batch_accepted",
+      "ok": true,
+      "detail": "HTTP 202"
+    },
+    {
+      "name": "custody_and_three_replicas",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive_hash_n1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive_hash_n2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive_hash_n3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deny_missing_role",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "audit_missing_role",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deny_missing_case",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "audit_missing_case",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "deny_missing_reason",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "audit_missing_reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "masked_access",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "masked_merkle_and_custody",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "masked_decisions_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single_approval_denied_A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single_approval_audited_A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single_approval_denied_B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "single_approval_audited_B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "two_approvals_decrypt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "secrets_still_redacted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "decryption_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "subject_key_active_before_erasure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_requires_Authorization",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_refusal_audited_Authorization",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_requires_X-HK-Approval-A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_refusal_audited_X-HK-Approval-A",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_requires_X-HK-Approval-B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_refusal_audited_X-HK-Approval-B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "invalid_jury_token_denied",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "invalid_jury_token_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "denied_erasure_did_not_change_key",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "authorized_erasure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erasure_proof_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "key_destroyed_in_database",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "erased_data_unreadable_with_both_approvals",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "proof_valid_after_erasure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "post_erasure_access_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacy_status_minimal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacy_status_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit_access_filtered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit_route_chain_valid",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "audit_listing_audited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_5",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_7",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_8",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quota_request_audited_9",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "export_quota_429_and_audit",
+      "ok": true,
+      "detail": "requests=10"
+    },
+    {
+      "name": "custody_unchanged_by_erasure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive_hash_n1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive_hash_n2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "archive_hash_n3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all_archives_unchanged_by_erasure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "storage_cannot_recover_erased_key",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "actual_audit_chain_valid_after_all_decisions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hk_chain_valid_audit_is_1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "own_audit_contains_no_personal_data_or_approvals",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "batch_id": "7ae3100c-0e20-4603-ac7d-4dee207c84a0",
+  "log_id": "119f8ab2-cf47-42b6-9f6e-0cf6ffc81cbb",
+  "subject_pseudo": "17701a55b9246e4d",
+  "case_pseudo": "2b0d2599429778d9",
+  "finished_at": "2026-12-14T18:00:52.694434Z",
+  "duration_seconds": 0.283,
+  "passed": 61,
+  "failed": 0,
+  "result": "PASS"
+}

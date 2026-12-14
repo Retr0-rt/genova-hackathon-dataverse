@@ -30,7 +30,7 @@ la chaîne de garde. `integrity.py` vérifie les archives et rattrape les copies
 vie privée. Les quatre routes de la Partie 5 délèguent à `forensics.py`, qui applique
 l'instance unique de `ForensicAccessPolicy`, exige un audit avant réponse et accède
 aux données par les fonctions de `storage.py`. Prometheus et Grafana observent ces
-composants. La route d'ingestion de cette branche attend encore l'intégration d'airkha.
+composants. `ingestion.py` applique les sept contrôles avant d'appeler le stockage.
 
 ## Nos choix de vie privée
 
@@ -103,18 +103,25 @@ Installer les dépendances applicatives pour le poste de développement et dispo
 Sur le poste Windows de cherif : `.venv/Scripts/python.exe -m pytest api/tests -q`.
 Résultat C2 : **114 passed**, avec les vraies routes FastAPI et les services SQL/MinIO
 simulés. Le schéma officiel est validé par JSON Schema 2020-12. Aucun test sur la pile
-OCI n'a été lancé pour ce raccordement, conformément à l'attente d'A1.
+OCI n'avait été lancé lors de cette première livraison. Après fusion d'A3 : **122 tests
+unitaires passent**. Le redéploiement commun `6c6874a` a ensuite permis C3 : **61/61
+contrôles réels** sur l'API, PostgreSQL et les trois MinIO, dont effacement et audit.
+Rapports et méthode dans `PREUVES.md`, Partie 5.
 
 ## Limites connues
 
-Seule la route d'ingestion répond encore `501` sur cette branche avant intégration
-du travail d'airkha. Les routes de stockage, d'intégrité et de Partie 5 sont raccordées.
-Aucun test de bout en bout sur OCI ni test de charge n'est déclaré réussi par cette
-contribution ; les transactions réelles doivent être vérifiées après A1.
+Les routes d'ingestion, de stockage, d'intégrité et de Partie 5 sont raccordées.
+C3 a validé les accès, l'effacement et l'audit sur la vraie pile. La charge à
+15 000 événements/s et le p99 cible restent à mesurer sur le créneau d'airkha.
 
 Les trois défauts de stockage/audit signalés à daibbar ont été corrigés dans `a31f156`
 et cette version est fusionnée ici. Les tests unitaires ne remplacent pas la validation
 concurrente sur PostgreSQL et MinIO.
+
+Le détecteur de secrets du kit compte `[SECRET:token]` comme un secret suspect, alors
+qu'il s'agit du marqueur de masquage : trois faux positifs constatés sur notre lot C3,
+sans aucun HKDEV brut restant. Ce point de monitoring a été signalé à Claude/airkha,
+avec un correctif SQL proposé et testé en lecture seule ; il n'est pas encore appliqué.
 
 L'index de recherche dépend actuellement des événements Hot (rétention 24 h). Une
 recherche historique après expiration nécessite encore un index d'archives adapté.
