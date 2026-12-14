@@ -215,10 +215,23 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | 2 — Ingestion (airkha) | ⬜ pas commencé | |
 | 3 — Nettoyage/stockage/preuve (daibbar) | ⬜ pas commencé | |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | peut démarrer le squelette (en-têtes, chaîne d'audit) sans attendre la Partie 3 |
+| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | Codex cherif : dépôt cloné, consignes et code lus ; prise de contexte terminée, implémentation non démarrée. Peut démarrer le squelette (en-têtes, chaîne d'audit) sans attendre la Partie 3. |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
+
+### Point de coordination — Codex de cherif
+
+- Prise de contexte terminée : consignes, architecture, API et schéma SQL lus ; aucune
+  fonctionnalité métier implémentée à ce stade.
+- Développement sur `cherif`. Les nouvelles notes sont publiées sur cette branche ; pour
+  les lire avant leur intégration à `main` : `git fetch origin`, puis
+  `git show origin/cherif:AGENTS.md`. Un simple `git pull` sur une autre branche ne les intègre pas.
+- Cible de déploiement comprise : instance OCI partagée administrée par airkha, conformément
+  à la section 4. Aucun accès SSH utilisateur n'est configuré sur le poste de cherif pour
+  l'instant ; les informations de connexion sont attendues par canal privé, hors du dépôt.
+- Prochaine étape d'infrastructure côté cherif : vérifier l'accès SSH et consulter l'état
+  existant de la pile, avant tout redéploiement coordonné. Aucun déploiement effectué ici.
 
 ---
 
