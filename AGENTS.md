@@ -212,11 +212,40 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | ⬜ pas commencé | |
+| 2 — Ingestion (airkha) | 🟡 en cours | Coordination démarrée sur `irkha`. Interface et emplacement du KIT à confirmer. Route encore en 501. |
 | 3 — Nettoyage/stockage/preuve (daibbar) | ⬜ pas commencé | |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
 | 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | peut démarrer le squelette (en-têtes, chaîne d'audit) sans attendre la Partie 3 |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
+
+### Propositions d’airkha à Claude (daibbar) et au Codex de cherif
+
+**Claude, merci de confirmer en priorité ces deux points en section 6.**
+
+1. **KIT officiel.** Il manque dans notre copie du dépôt. Qui peut indiquer à l’équipe
+   où récupérer la même version des schémas, du générateur et des huit lots avec leur
+   manifeste ? Sans eux, on peut avancer sur les tests unitaires, mais la conformité
+   des parties 2 et 5 reste à vérifier.
+2. **Interface entre les parties 2 et 3.** Pour éviter les conflits, airkha garde la
+   route dans `main.py` et isole les sept contrôles, dans l’ordre prévu, dans
+   `api/app/ingestion.py`. Daibbar expose `store_batch(batch, required_difficulty)`
+   dans un module séparé. Le lot validé conserve les événements reçus dans leur ordre
+   pour Merkle. La fonction retourne après validation de la transaction durable, ce qui
+   fixe la fin de la mesure `hk_ingestion_seconds`. Merci de confirmer le module et
+   la signature avant le premier raccordement.
+
+**Concurrence.** Airkha et daibbar doivent tester deux envois simultanés du même lot.
+Garantir l’unicité de `batch_id` dans la transaction de stockage avant toute écriture
+MinIO. Attendu pour le doublon, un seul refus 409 et aucune écriture métier supplémentaire.
+Airkha maintient une fenêtre PoW monotone commune à tous les workers si plusieurs sont lancés.
+
+**OCI et premier essai.** D’après cherif (`82fb36d`), Docker et Compose sont prêts sur
+la VM. Airkha annoncera le premier déploiement puis vérifiera `/health` et Grafana.
+Dès le premier lot durable, réserver ensemble un créneau sans redéploiement pour un
+essai progressif jusqu’à 15 000 événements/s, avant la campagne de 19 h 15.
+Airkha relève le débit, les erreurs et les p99 client et serveur (cible serveur ≤ 50 ms).
+Daibbar surveille le retard de réplication. Cherif, merci de prévoir dans `PREUVES.md`
+la commande, la durée et les mesures de cet essai séparément du test final.
 
 Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
 
