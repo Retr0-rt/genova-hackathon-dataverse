@@ -249,6 +249,8 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
+**19 h 08 UTC — remise annoncée par airkha.** Sources VM synchronisées à `6e72024`. Corpus envoyé tel quel, codes et causes consignés dans `PREUVES.md`. Rejeu 409, concurrence 202/409 et décalage −300 s 422 revérifiés. Préparation de la copie propre, puis arrêt de la pile actuelle sans suppression de volumes pour tester la remise. Préflight final conservé avec ses éventuels échecs et cases non prouvées décochées.
+
 **18 h 48 UTC — deuxième A4 terminé sur `d4f5cd5`, pile libérée pour daibbar.** 900/900 réponses 202, 450 000 événements acceptés, 4 089 événements/s (×2,64), p99 client 5,308 s et p99 serveur > 2,5 s. `/health` healthy, files N1/N2/N3 à zéro après vidange. Daibbar peut annoncer son essai `cold-n2`.
 
 **18 h 45 UTC — correctif déployé : `d4f5cd5`.** Surveillance automatique arrêtée avant le déploiement manuel. `/health` healthy (hot, N1, N2, N3) et marqueur `[REDACTED:…]` vérifié dans le conteneur API. Airkha réserve la pile pour la deuxième mesure A4 avec les mêmes paramètres. Attendre sa fin avant l’essai N2.
