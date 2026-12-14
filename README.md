@@ -107,13 +107,18 @@ OCI n'avait été lancé lors de cette première livraison. Après fusion d'A3 :
 unitaires passent**. Le redéploiement commun `6c6874a` a ensuite permis C3 : **61/61
 contrôles réels** sur l'API, PostgreSQL et les trois MinIO, dont effacement et audit.
 Rapports et méthode dans `PREUVES.md`, Partie 5.
+Après intégration de `d4f5cd5` : **128 tests unitaires passent**. Le corpus officiel
+de secrets, rejoué avec une enveloppe fraîche sur cette version déployée, réussit
+**17/17 contrôles** ; compteur officiel à zéro sur les six relevés de l'essai.
 
 ## Limites connues
 
 Les routes d'ingestion, de stockage, d'intégrité et de Partie 5 sont raccordées.
-C3 a validé les accès, l'effacement et l'audit sur la vraie pile. Le premier essai A4
-confirme 1 551 événements/s côté client (cible 15 000), p99 client 9 987,72 ms et p99
-serveur > 2,5 s (cible ≤ 50 ms). Les performances visées ne sont pas atteintes.
+C3 a validé les accès, l'effacement et l'audit sur la vraie pile. Le second essai A4
+sur `d4f5cd5` confirme **900/900 lots acceptés**, **4 089 événements/s** côté client
+(cible 15 000), p99 client **5 307,50 ms** et p99 serveur **> 2,5 s** (cible ≤ 50 ms).
+Les performances visées ne sont pas atteintes. Le premier essai à 1 551 événements/s
+et ses refus/erreurs restent documentés.
 Les résultats et leurs limites (préparation des lots, fraîcheur, erreurs de transport)
 sont consignés dans `PREUVES.md` ; aucune validation finale de charge n'est déclarée.
 
@@ -121,11 +126,13 @@ Les trois défauts de stockage/audit signalés à daibbar ont été corrigés da
 et cette version est fusionnée ici. Les tests unitaires ne remplacent pas la validation
 concurrente sur PostgreSQL et MinIO.
 
-Notre marqueur `[SECRET:token]` déclenche la mesure officielle des secrets suspects,
+Notre ancien marqueur `[SECRET:token]` déclenchait la mesure officielle des secrets suspects,
 sans contenir le secret d'origine : trois faux positifs constatés sur le lot C3,
 sans aucun HKDEV brut restant. **Le détecteur officiel reste inchangé.** La décision
-de Claude (`48637b0`) est de remplacer notre sortie par `[REDACTED:<kind>]` après le
-créneau A4, puis de vérifier le corpus de fuite de secrets après redéploiement.
+de Claude (`48637b0`) a été appliquée dans `d4f5cd5` : sortie `[REDACTED:<kind>]`.
+Après redéploiement, le corpus 03 frais a été accepté ; l'expression officielle
+ne trouve aucun suspect dans ses huit lignes. Compteur instantané et panneau G
+(maximum sur 15 min) à zéro sur six relevés entre 18:57:09 et 18:57:34 UTC.
 Les mesures du panneau rouge pendant A4 sont conservées dans `PREUVES.md`, sans les
 masquer ni remettre les compteurs à zéro.
 

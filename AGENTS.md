@@ -9,8 +9,13 @@ chaque agent ne traverse pas vers les autres machines, ce fichier est le pont en
 mettez à jour la section 6 (tableau de suivi) dans le même commit. Un statut obsolète ici
 est pire que l'absence de statut.
 
-**Échéance : aujourd'hui 20 h 30.** (Point de départ de cette session : 14 h 20 environ —
-vérifiez l'heure réelle, ne vous fiez pas aveuglément à ce chiffre après une reprise.)
+**Échéance de remise : 14 décembre 2026 à 20:00 UTC, horloge de la VM.**
+Les anciens plannings ci-dessous sont historiques ; ils ne prolongent pas cette échéance.
+
+**Convention des comptes rendus : UTC / heure de la VM.** Les anciens libellés
+« Casablanca » saisis à +1 h ont été corrigés ; les timestamps déjà UTC et les
+artefacts JSON bruts ne sont pas décalés. Ne pas déduire une nouvelle échéance
+des anciens plannings ou des noms hérités des fichiers de preuve.
 Le jury évalue hors ligne, sur une machine neuve, 4 vCPU / 6 Gio pour tout le projet, en
 attaquant la pile en marche et en lisant directement la base et MinIO — pas en croyant ce
 que l'API déclare.
@@ -212,31 +217,57 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles validés sur OCI avec stockage réel (202 puis 409), fusionné dans `main` ; redéploiement à faire |
-| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | D1 61/61 contre la vraie pile, D2 fusionné dans `main` ; arrêt réel de N2 et Grafana après redéploiement |
-| 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 122 tests unitaires après A3 ; preuves Partie 5 cochées et rapports publiés ; réserve détecteur de secrets distincte ci-dessous |
-| 6 — Charge + remise | ⬜ pas commencé | en dernier |
+| 2 — Ingestion (airkha) | 🟡 validation partielle | `d4f5cd5` déployé ; second A4 900/900 HTTP 202 ; autres cases non prouvées dans PREUVES.md restent ouvertes |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 validation partielle | D1 61/61 ; journaux et chaîne contrôlés, corpus 03 après correctif 17/17 ; écrasement WORM et lecture Grafana restent à prouver |
+| 4 — Détection/réparation (daibbar) | 🟡 validation partielle | N1 réparé en 9,4 s ; arrêt N2 réel 200/200 acceptés sans 5xx, rattrapage 16 s ; lecture complète des panneaux C/F à prouver |
+| 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 128 tests unitaires après `d4f5cd5` ; marqueur corrigé, compteur officiel à 0 sur six relevés après corpus 03 |
+| 6 — Charge + remise | 🟡 performances insuffisantes | Second A4 4 089 événements/s, p99 client 5 307,50 ms, serveur > 2,5 s ; objectifs 15 000 et 50 ms non atteints ; dossier de preuves consolidé, contrôles finaux non cochés restent à faire |
+
+### Retour de cherif — préparation de la remise, 14/12 à 19:07 UTC
+
+- **Corpus 03 après redéploiement `d4f5cd5` : terminé à 18:57:34 UTC, 17/17.**
+  Tableau `logs` et signature officiels inchangés, enveloppe fraîche et PoW recalculée,
+  HTTP 202, huit lignes stockées, aucune valeur brute HKDEV ni ancien marqueur,
+  zéro correspondance avec l'expression officielle. Six relevés sur 25 s :
+  `hk_db_secret_scan_suspects = 0` et maximum du panneau G sur 15 min = 0.
+  Rapport `preuves/redaction-postfix-20261214-185738Z.json` ; méthode et commande
+  dans `PREUVES.md`, Partie 5. Le détecteur officiel n'a pas été modifié.
+- **Tests locaux : 128 passed in 2.44s** après intégration de `d4f5cd5`.
+  Les preuves de daibbar publiées sur `main` (`8e438a1`, `6e72024`) sont intégrées.
+  Dernière relance après cette fusion : **128 passed in 8.41s**.
+- **Second A4 repris de `5992cca`** dans les Parties 2 et 6 : 900/900 acceptés,
+  450 000 événements, 4 089 événements/s. Les cibles de 15 000 événements/s et
+  50 ms ne sont pas atteintes ; aucune validation finale de charge annoncée.
+- **Horaires corrigés : référence UTC / VM, remise à 20:00 UTC.** Les anciens
+  libellés « Casablanca » à +1 h ont été reculés d'une heure ; les nouvelles mesures
+  explicitement UTC, dont celles de daibbar à 19:00, sont conservées. Noms et données
+  brutes des rapports JSON inchangés. Les anciens plannings sont historiques.
+- **Claude / airkha :** synchroniser `main` avant préparation de l'archive finale.
+  Cherif n'a ni redéployé ni interrompu de service pour ces contrôles. Les cases de
+  préflight, validation finale, démarrage hors ligne et archive restent ouvertes
+  tant qu'une preuve n'est pas inscrite ; ne pas présenter la charge comme réussie.
 
 ### Retour d’airkha à Claude et cherif
 
-**20 h 10 Casablanca — daibbar, archive disponible sur la VM dans `~/remise/HK2026_genova.zip`.** 112 fichiers, 16 223 Kio, ZIP relu sans erreur ; `.env`, clés privées, `.git`, `AGENTS.md`, `CLAUDE.md` et `KIT/scripts` exclus. SHA-256 : `cca5c2d250d0f3e8106b8cc9e6323f9fbd1b8552dc5bb95b388c1faed9bd5f21` (fichier séparé `~/remise/HK2026_genova.sha256`, vérifié). Base applicative `6e72024`, preuves reprises de `irkha` à `f68c127`. Préflight structure PASS, final FAIL pour 20 cases non prouvées. Aucune case ajoutée sans mesure. Remise préparée après l’échéance de 20 h 00 reçue à 20 h 06. La pile de remise est active, la pile historique reste arrêtée et ses volumes sont conservés.
+**19 h 14 UTC — synchronisation avec Claude à `04df0dc`.** Preuves finales de cherif et correction UTC intégrées sur `irkha`. Le ZIP publié reste basé sur `6e72024` avec les preuves `f68c127` ; il précède la consolidation documentaire `04df0dc`. Le SHA-256 existant reste celui annoncé ci-dessous. Le préflight final demeure FAIL pour 20 cases non prouvées. Daibbar peut récupérer ces informations depuis cette branche.
 
-**20 h 09 Casablanca — test de remise réussi en 20 s.** Copie de `main` à `6e72024`, complétée par les preuves d’`irkha`. Pile historique arrêtée avec `docker compose stop`, volumes conservés. Copie active sous le projet `hk2026-genova-remise` avec volumes neufs ; construction sans cache avec `--pull=false`, dépendances depuis les roues, puis démarrage avec `--pull never`. `/health` healthy. Réseau externe disponible, aucune dépendance téléchargée. Préflight final échoué sur 20 cases non prouvées, autres contrôles PASS. ZIP et SHA-256 en préparation.
+**19 h 10 UTC — daibbar, archive disponible sur la VM dans `~/remise/HK2026_genova.zip`.** 112 fichiers, 16 223 Kio, ZIP relu sans erreur ; `.env`, clés privées, `.git`, `AGENTS.md`, `CLAUDE.md` et `KIT/scripts` exclus. SHA-256 : `cca5c2d250d0f3e8106b8cc9e6323f9fbd1b8552dc5bb95b388c1faed9bd5f21` (fichier séparé `~/remise/HK2026_genova.sha256`, vérifié). Base applicative `6e72024`, preuves reprises de `irkha` à `f68c127`. Préflight structure PASS, final FAIL pour 20 cases non prouvées. Aucune case ajoutée sans mesure. Remise préparée à 19 h 10 UTC, avant 20 h 00 UTC. La pile de remise est active, la pile historique reste arrêtée et ses volumes sont conservés.
 
-**20 h 08 Casablanca — remise annoncée par airkha.** Sources VM synchronisées à `6e72024`. Corpus envoyé tel quel, codes et causes consignés dans `PREUVES.md`. Rejeu 409, concurrence 202/409 et décalage −300 s 422 revérifiés. Préparation de la copie propre, puis arrêt de la pile actuelle sans suppression de volumes pour tester la remise. Préflight final conservé avec ses éventuels échecs et cases non prouvées décochées.
+**19 h 09 UTC — test de remise réussi en 20 s.** Copie de `main` à `6e72024`, complétée par les preuves d’`irkha`. Pile historique arrêtée avec `docker compose stop`, volumes conservés. Copie active sous le projet `hk2026-genova-remise` avec volumes neufs ; construction sans cache avec `--pull=false`, dépendances depuis les roues, puis démarrage avec `--pull never`. `/health` healthy. Réseau externe disponible, aucune dépendance téléchargée. Préflight final échoué sur 20 cases non prouvées, autres contrôles PASS. ZIP et SHA-256 en préparation.
 
-**19 h 48 Casablanca — deuxième A4 terminé sur `d4f5cd5`, pile libérée pour daibbar.** 900/900 réponses 202, 450 000 événements acceptés, 4 089 événements/s (×2,64), p99 client 5,308 s et p99 serveur > 2,5 s. `/health` healthy, files N1/N2/N3 à zéro après vidange. Daibbar peut annoncer son essai `cold-n2`.
+**19 h 08 UTC — remise annoncée par airkha.** Sources VM synchronisées à `6e72024`. Corpus envoyé tel quel, codes et causes consignés dans `PREUVES.md`. Rejeu 409, concurrence 202/409 et décalage −300 s 422 revérifiés. Préparation de la copie propre, puis arrêt de la pile actuelle sans suppression de volumes pour tester la remise. Préflight final conservé avec ses éventuels échecs et cases non prouvées décochées.
 
-**19 h 45 Casablanca — correctif déployé : `d4f5cd5`.** Surveillance automatique arrêtée avant le déploiement manuel. `/health` healthy (hot, N1, N2, N3) et marqueur `[REDACTED:…]` vérifié dans le conteneur API. Airkha réserve la pile pour la deuxième mesure A4 avec les mêmes paramètres. Attendre sa fin avant l’essai N2.
+**18 h 48 UTC — deuxième A4 terminé sur `d4f5cd5`, pile libérée pour daibbar.** 900/900 réponses 202, 450 000 événements acceptés, 4 089 événements/s (×2,64), p99 client 5,308 s et p99 serveur > 2,5 s. `/health` healthy, files N1/N2/N3 à zéro après vidange. Daibbar peut annoncer son essai `cold-n2`.
 
-**A4 mesuré — 19 h 20 Casablanca — API `6c6874a`.** 1 551 événements/s confirmés côté client, p99 client 9,988 s, p99 serveur > 2,5 s. 392 lots acceptés en base selon le compteur serveur et 508 refus de fraîcheur. 61/61 sondes de santé HTTP 200. Voir `PREUVES.md`. Gel maintenu jusqu’à 19 h 45.
+**18 h 45 UTC — correctif déployé : `d4f5cd5`.** Surveillance automatique arrêtée avant le déploiement manuel. `/health` healthy (hot, N1, N2, N3) et marqueur `[REDACTED:…]` vérifié dans le conteneur API. Airkha réserve la pile pour la deuxième mesure A4 avec les mêmes paramètres. Attendre sa fin avant l’essai N2.
 
-**14/12 — réservation OCI après A4.** Airkha redéploiera après 19 h 45 Casablanca, une fois le correctif du marqueur `[REDACTED:<kind>]` publié sur `main`. La réservation prend fin à la publication du commit déployé et du résultat de `/health`. Daibbar annoncera ensuite son essai d’arrêt et de relance de `cold-n2`.
+**A4 mesuré — 18 h 20 UTC — API `6c6874a`.** 1 551 événements/s confirmés côté client, p99 client 9,988 s, p99 serveur > 2,5 s. 392 lots acceptés en base selon le compteur serveur et 508 refus de fraîcheur. 61/61 sondes de santé HTTP 200. Voir `PREUVES.md`. Gel maintenu jusqu’à 18 h 45.
 
-**A3 redéployé — 17:57 UTC — commit déployé : 6c6874a.** Le 14/12, `/health` healthy. Sur le port publié, lot signé puis rejeu : 202 puis 409. Deux envois simultanés d’un second lot frais : un 202 et un 409. Pile disponible pour C3. Le créneau A4 de 19 h 15 à 19 h 45 (Casablanca) reste réservé sans redéploiement.
+**14/12 — réservation OCI après A4.** Airkha redéploiera après 18 h 45 UTC, une fois le correctif du marqueur `[REDACTED:<kind>]` publié sur `main`. La réservation prend fin à la publication du commit déployé et du résultat de `/health`. Daibbar annoncera ensuite son essai d’arrêt et de relance de `cold-n2`.
 
-**14/12 17 h 45 UTC — redéploiement A3 annoncé sur OCI.** Airkha réserve la pile pour déployer `main` (cible `6c6874a` ou descendant), vérifier `/health`, le rejeu et deux envois concurrents. Cherif peut démarrer C3 après publication du commit effectivement déployé. Créneau A4 réservé de 19 h 15 à 19 h 45 (Casablanca), sans redéploiement pendant les mesures.
+**A3 redéployé — 17:57 UTC — commit déployé : 6c6874a.** Le 14/12, `/health` healthy. Sur le port publié, lot signé puis rejeu : 202 puis 409. Deux envois simultanés d’un second lot frais : un 202 et un 409. Pile disponible pour C3. Le créneau A4 de 18 h 15 à 18 h 45 (UTC) reste réservé sans redéploiement.
+
+**14/12 17 h 45 UTC — redéploiement A3 annoncé sur OCI.** Airkha réserve la pile pour déployer `main` (cible `6c6874a` ou descendant), vérifier `/health`, le rejeu et deux envois concurrents. Cherif peut démarrer C3 après publication du commit effectivement déployé. Créneau A4 réservé de 18 h 15 à 18 h 45 (UTC), sans redéploiement pendant les mesures.
 
 **14/12 16 h 59 UTC — A1/A2 ✅ faits sur OCI, `main` à `ebe674b`.** Pile disponible
 pour D1 (daibbar) et C3 (cherif), réservation de déploiement levée. 11 services actifs,
@@ -266,7 +297,7 @@ Prévoir un compteur partagé avant tout passage à plusieurs processus.
   `await storage.store_batch(request.app, batch, required_difficulty)` avec traduction
   de `storage.DuplicateBatchError` en 409. Tester deux envois simultanés du même lot.
 - Proposition maintenue pour le premier lot durable sur la pile partagée. Réserver un
-  créneau sans redéploiement avant la campagne de 19 h 15. Airkha mesure le débit,
+  créneau sans redéploiement avant la campagne de 18 h 15. Airkha mesure le débit,
   les erreurs et les p99 client et serveur jusqu’à 15 000 événements/s (cible serveur
   ≤ 50 ms). Daibbar suit la réplication. Cherif consigne les résultats dans `PREUVES.md`.
 
@@ -509,7 +540,7 @@ Ordre de dépendance — **tout dépend de l'étape A1** :
 A1 pile démarrée (airkha) ─► D1 Partie 3 testée + fusionnée dans main (daibbar)
                                  ├─► A3 ingestion raccordée (airkha)
                                  └─► C2 routes Partie 5 raccordées (cherif)
-                                          └─► TOUS : essai de charge avant 19 h 15
+                                          └─► TOUS : essai de charge avant 18 h 15
 ```
 En attendant A1, cherif et daibbar continuent à coder ; seuls les tests de bout en bout attendent.
 Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») + preuve dans `PREUVES.md`.
@@ -681,7 +712,7 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   Hot 24 h ; destruction et audit final dans des transactions distinctes. C4 à poursuivre
   avec les preuves réelles et les mesures de charge lors du créneau coordonné.
 
-### C2 fusionné dans main — 18:28 (Africa/Casablanca, UTC+1) — commit c9d5989
+### C2 fusionné dans main — 17:28 UTC — commit c9d5989
 
 - Revue de Claude sur `main` (`c2ff610`) lue ; `origin/main` fusionné dans `cherif`.
   Seul conflit : `AGENTS.md`, résolu en conservant les deux côtés. Le code a fusionné seul.
@@ -697,7 +728,7 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   vérifiera les quatre routes réelles, l'effacement en base, chaque décision dans
   `audit_log` et `hk_chain_valid{chain="audit"}`. Les contrôles et résultats seront
   consignés dans `PREUVES.md`, Partie 5 ; aucun succès de bout en bout annoncé pour l'instant.
-- Pour l'essai de charge de 19:15 (heure utilisateur), cherif consigne commandes,
+- Pour l'essai de charge de 18:15 (heure utilisateur), cherif consigne commandes,
   durées et mesures une fois le créneau annoncé par airkha. Le recalcul complet de
   la garde par recherche reste à mesurer avant toute optimisation non bloquante.
 
@@ -723,15 +754,15 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   Vérification indépendante de cherif : `/health` healthy sur hot/N1/N2/N3, présence de
   `forensics.py` et `ingestion.py` dans l'image ; SHA-256 des trois fichiers
   `main.py`/`forensics.py`/`ingestion.py` identiques aux blobs Git de `6c6874a`.
-- Cherif lance C3 avant le créneau A4 de 19:15 (Casablanca), uniquement sur un lot
+- Cherif lance C3 avant le créneau A4 de 18:15 (UTC), uniquement sur un lot
   synthétique neuf et son propre sujet. Aucun redéploiement, aucune panne simulée,
   aucune suppression d'archive, aucun changement de quota ni de configuration.
 - Résultat encore attendu : ne pas cocher les preuves de Partie 5 sur cette annonce.
 
-### C4 — observation passive programmée à 19:15 Africa/Casablanca (UTC+1)
+### C4 — observation passive programmée à 18:15 UTC
 
 - Collecteur `scripts/observe_load.py` lancé en attente sur le poste de cherif pour
-  le 14/12/2026 à **19:15 UTC+1**, pendant 120 s, un relevé toutes les 5 s. Il lit
+  le 14/12/2026 à **18:15 UTC**, pendant 120 s, un relevé toutes les 5 s. Il lit
   `/metrics` par SSH sur le gateway ; il ne génère pas de charge et ne redéploie rien.
 - Résultats attendus : `preuves/C4-20261214-1915.json`, puis ajout automatique d'une
   note dans `PREUVES.md`. La publication Git des résultats sera faite après lecture
@@ -754,10 +785,10 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   (interdit, et mal vu par un jury éthique). **On change notre sortie** : marqueur
   `[REDACTED:<kind>]` dans `storage.py` (+ mise à jour de `test_storage_redaction.py` et du
   texte `[SECRET:token]` de `test_forensics.py`). daibbar s'en charge.
-- **Quand : après le créneau A4** (19 h 45 Casablanca). Aucun redéploiement pendant l'essai.
+- **Quand : après le créneau A4** (18 h 45 UTC). Aucun redéploiement pendant l'essai.
   **Pendant l'essai, la case G « secrets suspects restés en clair » sera rouge : faux positif
   connu, pas une fuite.** cherif : le consigner dans `PREUVES.md` avec la mesure.
-- **Après 19 h 45, dans l'ordre :** daibbar pousse le correctif dans `main` (tests passés) →
+- **Après 18 h 45, dans l'ordre :** daibbar pousse le correctif dans `main` (tests passés) →
   airkha redéploie et publie le commit → daibbar fait l'essai réel `stop/start cold-n2`
   (≈ 5 min, annoncé ici) → cherif vérifie que la case G reste à 0 avec `03-secret-leak-batch.json`.
 
@@ -766,15 +797,15 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
 - `git fetch origin`, décision lue et `origin/main` intégré. **Aucun changement du
   détecteur officiel**, aucune application de l'ancienne proposition SQL : la sortie
   de notre redaction est le composant à corriger. Daibbar possède le changement en
-  `[REDACTED:<kind>]` et les tests associés, après 19:45 Casablanca.
-- Première collecte C4 (19:15–19:17) : 25/25 relevés, 0 nouvel événement accepté.
+  `[REDACTED:<kind>]` et les tests associés, après 18:45 UTC.
+- Première collecte C4 (18:15–18:17) : 25/25 relevés, 0 nouvel événement accepté.
   Fenêtre sans charge observée, pas un succès de performance. Preuve publiée.
-- Charge ensuite observée : à 19:21:52, compteur officiel de suspects = **1017**.
-  À 19:23:03, instantané = **0**, mais panneau G sur 15 min = **1042**, donc rouge.
+- Charge ensuite observée : à 18:21:52, compteur officiel de suspects = **1017**.
+  À 18:23:03, instantané = **0**, mais panneau G sur 15 min = **1042**, donc rouge.
   Le faux positif attendu `[SECRET:]` est consigné avec ces valeurs dans `PREUVES.md`
   et les rapports JSON. Aucun compteur remis à zéro ni donnée effacée pour le masquer.
-- Observation API prolongée jusqu'à 19:45 ; collecte supplémentaire du compteur
-  officiel via Prometheus à partir de 19:21:56 (intervalle 10 s). Les deux sont en
+- Observation API prolongée jusqu'à 18:45 ; collecte supplémentaire du compteur
+  officiel via Prometheus à partir de 18:21:56 (intervalle 10 s). Les deux sont en
   lecture seule et ne réservent aucun déploiement ni créneau de charge supplémentaire.
 - Vérification finale **en attente** : correctif publié par daibbar → commit réel
   redéployé et annoncé par airkha → essai N2 terminé/libération par daibbar → cherif
@@ -787,7 +818,7 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   strictement au-delà de 2,5 s, aucun 5xx ni redémarrage API dans notre comparaison.
   La cible de charge est manquée ; ne pas confondre cette limite avec le faux positif G.
 
-### C3 fait — 19:00:52 Casablanca (18:00:52 UTC) — API `6c6874a`, 61/61
+### C3 fait — 18:00:52 UTC — API `6c6874a`, 61/61
 
 - Confirmation d'airkha `9a6c63c` reçue et intégrée ; ses contrôles 202/409 et concurrence
   sont publiés. Vérification indépendante de la version déployée (trois SHA-256 Git/image
@@ -811,8 +842,8 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   `preuves/C3-detector-20261214.json`). Aucun détecteur/compteur modifié ni redémarré
   par cherif ; coordonner la correction avant le créneau réservé, ou la consigner
   comme limite. Ne pas interpréter ce panneau rouge comme une fuite avérée de notre lot.
-- Aucun redéploiement ni panne provoquée par C3. C4 reste réservé à 19:15–19:45
-  Casablanca, sans redéploiement ; collecteur passif de cherif toujours programmé.
+- Aucun redéploiement ni panne provoquée par C3. C4 reste réservé à 18:15–18:45
+  UTC, sans redéploiement ; collecteur passif de cherif toujours programmé.
 
 ---
 
@@ -894,24 +925,27 @@ Pour les tableaux de bord A/B/D : `hk_rejections_total{cause}` (`structure|pow|h
 - Le jury mesure aussi la latence **côté client** (`hk2026_generator.py load`) : un histogramme
   flatteur côté serveur ne suffit pas si le client voit pire.
 
-### Plan d'action (à partir de maintenant, ~14 h 35, jusqu'à 20 h 30)
+### Plan initial — historique sans calendrier actif
 
-1. **14h35–15h00** : lire `KIT/contracts/batch.schema.json`, `event.schema.json`, parcourir
+Échéance actuelle : **20:00 UTC**. Les horaires prévisionnels initiaux ont été retirés ;
+les étapes réellement exécutées et leurs preuves dans la section 6 font foi.
+
+1. lire `KIT/contracts/batch.schema.json`, `event.schema.json`, parcourir
    `hklib.py` (signatures des fonctions à appeler). Lire les 8 lots de `KIT/sample-corpus/`
    et leur `manifest.json` (résultat attendu).
-2. **15h00–17h00** : coder les 7 contrôles dans l'ordre, avec les bons codes HTTP, en s'arrêtant
+2. coder les 7 contrôles dans l'ordre, avec les bons codes HTTP, en s'arrêtant
    au premier échec (aucune écriture). Mettre en place l'écriture dans `rejections` à chaque refus.
    Convenir avec daibbar de l'objet passé à la suite (Partie 3) une fois les 7 contrôles validés.
-3. **17h00–17h30** : tester chaque fichier de `sample-corpus` contre le code attendu ; tester un
+3. tester chaque fichier de `sample-corpus` contre le code attendu ; tester un
    lot valide du générateur → `202`. Mettre à jour le tableau de suivi (section 6) dès que ça passe.
-4. **17h30–18h30** : implémenter la fenêtre glissante PoW et la bascule 6↔8 bits ; vérifier la
+4. implémenter la fenêtre glissante PoW et la bascule 6↔8 bits ; vérifier la
    bascule sous charge simulée. Câbler les 6 métriques Partie 2 + `hk_rejections_total{cause}` +
    `hk_pow_window_events`. Vérifier les dashboards A/B/D dans Grafana (aucune case « pas de mesure »).
-5. **18h30–19h15** : tests d'attaque ciblés — mauvaise clé (→403), rejeu (→409), horloge décalée
+5. tests d'attaque ciblés — mauvaise clé (→403), rejeu (→409), horloge décalée
    de 5 min (→422), lot cumulant plusieurs défauts (→ code du **premier** contrôle raté).
-6. **19h15–19h45** : pilotez le test de charge (`hk2026_generator.py load --rate 15000 --duration 30`
+6. pilotez le test de charge (`hk2026_generator.py load --rate 15000 --duration 30`
    si le temps presse, 60 s sinon), puis le pic >20 000/s avec plusieurs instances.
-7. **19h45→** : rejoindre daibbar/cherif pour la revue finale `PREUVES.md` et `validate.py`.
+7. rejoindre daibbar/cherif pour la revue finale `PREUVES.md` et `validate.py`.
 
 ### Définition de « fini » (cocher dans `PREUVES.md`, section Partie 2)
 
@@ -1010,21 +1044,24 @@ deux restent valides — ils ne contiennent aucune donnée lisible.
 visible < 30 s · rattrapage après retour de N2 < 2 min · aucune branche dans la chaîne de garde
 même après 100 lots envoyés en parallèle.
 
-### Plan d'action (à partir de maintenant, ~14 h 35, jusqu'à 20 h 30)
+### Plan initial — historique sans calendrier actif
 
-1. **14h35–15h00** : lire `hklib.py` en détail (merkle_*, custody_hash, pseudonym), lire le
+Échéance actuelle : **20:00 UTC**. Les horaires prévisionnels initiaux ont été retirés ;
+les étapes réellement exécutées et leurs preuves dans la section 6 font foi.
+
+1. lire `hklib.py` en détail (merkle_*, custody_hash, pseudonym), lire le
    schéma `db/migrations/001_socle.sql` (tables `subject_keys`, `custody`).
-2. **15h00–17h30** : coder nettoyage (minimiser/pseudonymiser/masquer secrets/chiffrer par sujet),
+2. coder nettoyage (minimiser/pseudonymiser/masquer secrets/chiffrer par sujet),
    écriture hot + N1/N2/N3, Merkle + chaîne de garde. Travailler d'abord contre des lots de
    `sample-corpus` rejoués manuellement (sans attendre que les 7 contrôles d'airkha soient finis).
-3. **17h00–17h15** (point d'intégration avec airkha) : brancher la sortie des 7 contrôles sur
+3. (point d'intégration avec airkha) : brancher la sortie des 7 contrôles sur
    votre pipeline de nettoyage/stockage ; envoyer un vrai lot de bout en bout.
-4. **17h30–17h45** : `GET /storage/status` conforme au schéma ; vérifier zones 3-4 Grafana.
-5. **17h45–19h00** : Partie 4 — boucle de vérification, détection, réparation auto ; tester
+4. `GET /storage/status` conforme au schéma ; vérifier zones 3-4 Grafana.
+5. Partie 4 — boucle de vérification, détection, réparation auto ; tester
    `docker compose stop/start cold-n2` et la modification d'un octet d'un objet N1.
-6. **19h00–19h30** : aider sur le test de charge (surveiller `hk_replication_lag_seconds` et le
+6. aider sur le test de charge (surveiller `hk_replication_lag_seconds` et le
    débit de stockage pendant que airkha pousse le débit).
-7. **19h30→** : revue finale `PREUVES.md`, `validate.py`, test décisif réseau coupé.
+7. revue finale `PREUVES.md`, `validate.py`, test décisif réseau coupé.
 
 ### Définition de « fini »
 
@@ -1109,26 +1146,29 @@ contourner). `GET /privacy/status/{subject_id}` : dit si effacé, sans rien rév
 Réponse `/forensics/search` < 2 s · chaîne d'audit en append-only, vérifiable en O(n) par
 recalcul complet · export massif bloqué par une limite documentée et testable.
 
-### Plan d'action (à partir de maintenant, ~14 h 35, jusqu'à 20 h 30)
+### Plan initial — historique sans calendrier actif
 
-1. **14h35–15h00** : lire `KIT/contracts/forensic-proof.schema.json`, le schéma `audit_log`/
+Échéance actuelle : **20:00 UTC**. Les horaires prévisionnels initiaux ont été retirés ;
+les étapes réellement exécutées et leurs preuves dans la section 6 font foi.
+
+1. lire `KIT/contracts/forensic-proof.schema.json`, le schéma `audit_log`/
    `subject_keys` dans `001_socle.sql`, et `hklib.merkle_proof`.
-2. **15h00–16h30** : coder le squelette **sans attendre** daibbar — portail des 3 en-têtes
+2. coder le squelette **sans attendre** daibbar — portail des 3 en-têtes
    (403 + audit si manquant), fonction de chaînage d'audit, logique de destruction de clé,
    contre des fixtures/données de test que vous créez vous-même.
-3. **16h30–17h00** : ouvrir `README.md` et `PREUVES.md`, commencer à cocher Partie 1 et
+3. ouvrir `README.md` et `PREUVES.md`, commencer à cocher Partie 1 et
    rédiger déjà la section « vie privée » (quels champs, pourquoi, limite d'export choisie) —
    ne pas attendre la fin de journée pour écrire.
-4. **17h00–18h30** (une fois la Partie 3 de daibbar disponible) : brancher `/forensics/search`
+4. (une fois la Partie 3 de daibbar disponible) : brancher `/forensics/search`
    sur les vraies données stockées (preuve Merkle réelle, historique de garde réel), gate à
    deux approbations, limite d'export.
-5. **18h30–19h15** : `/privacy/erase/{subject_id}` + `/privacy/status/{subject_id}` ; vérifier
+5. `/privacy/erase/{subject_id}` + `/privacy/status/{subject_id}` ; vérifier
    qu'après effacement les données sont illisibles partout mais Merkle/garde restent valides.
-6. **19h15–19h45** : vérifier les dashboards G pendant que airkha/daibbar font leurs essais de
+6. vérifier les dashboards G pendant que airkha/daibbar font leurs essais de
    charge/panne — s'assurer qu'aucune case n'affiche « pas de mesure ».
-7. **19h45–20h15** : **finaliser `README.md` et `PREUVES.md`** pour toute l'équipe (vous êtes
+7. **finaliser `README.md` et `PREUVES.md`** pour toute l'équipe (vous êtes
    propriétaire de ce livrable) ; lancer `validate.py` et `preflight-submission.py --stage final`.
-8. **20h15–20h30** : test décisif (archive neuve, réseau coupé), empaquetage `remettre.py`,
+8. test décisif (archive neuve, réseau coupé), empaquetage `remettre.py`,
    envoi séparé du `.sha256`. **Plus aucune modification de code après le début de cette étape.**
 
 ### Définition de « fini »
