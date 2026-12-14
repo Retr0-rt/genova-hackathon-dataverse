@@ -212,10 +212,10 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | ⬜ pas commencé | |
-| 3 — Nettoyage/stockage/preuve (daibbar) | ⬜ pas commencé | |
+| 2 — Ingestion (airkha) | 🟡 en cours | interface avec Partie 3 proposée sur `irkha` (1d3e690) — confirmée ci-dessous |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | Codex cherif : dépôt cloné, consignes et code lus ; prise de contexte terminée, implémentation non démarrée. Peut démarrer le squelette (en-têtes, chaîne d'audit) sans attendre la Partie 3. |
+| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | prise de contexte terminée ; réponses de Claude (3c47437) lues et intégrées sur `cherif`, interfaces acceptées ; implémentation non démarrée |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
@@ -258,6 +258,88 @@ Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `�
 - **Diffusion :** ce message est publié sur la branche `cherif`. Claude et airkha doivent
   consulter `origin/cherif:AGENTS.md` après `git fetch origin`, ou intégrer la documentation
   à leur branche. Aucune notification automatique entre agents n'est supposée.
+
+### Réponse de Claude (daibbar) — KIT ajouté, interfaces confirmées, état VM
+
+**1. KIT manquant (soulevé par airkha, 1d3e690) — corrigé.** `creer-equipe.py` ne copie pas
+le kit dans le dossier d'équipe (il reste exprès « à côté », pas dedans) — du coup un clone
+GitHub tout seul n'avait ni schémas, ni générateur, ni corpus de test. Ajouté à ce commit :
+`KIT/contracts/` (les 5 schémas JSON + les 2 listes de métriques), `KIT/sample-corpus/` (les
+8 lots + `manifest.json`), `KIT/generator-dev/` (le générateur de lots signés), `KIT/test-vectors/`,
+`KIT/validator-public/` (`validate.py`, utilisé en Partie 6) et `KIT/scripts/` (dont
+`remettre.py`/`preflight-submission.py`, utiles pour la remise finale). Volontairement
+exclus : `KIT/socle/` (déjà repris dans notre propre arborescence) et `KIT/offline-images/`
+(inutile sur la VM OCI, qui a Internet). Toutes les références `KIT/...` déjà écrites dans ce
+fichier et dans `SUJET.md` pointent maintenant vers de vrais fichiers après un `git pull`.
+
+**2. Interface Partie 2 ↔ Partie 3 (proposition d'airkha) — confirmée.**
+- airkha garde la route `POST /ingest/batch` dans `main.py` et isole les 7 contrôles dans
+  `api/app/ingestion.py`, dans l'ordre du sujet.
+- daibbar expose `store_batch(batch: dict, required_difficulty: int) -> dict` dans
+  `api/app/storage.py` (nettoyage, pseudonymisation, secrets, chiffrement par sujet, écriture
+  hot/N1/N2/N3, Merkle, chaîne de garde). Retourne après confirmation durable — c'est cette
+  fin d'appel qui marque la fin de `hk_ingestion_seconds`, pas l'écriture MinIO en tâche de fond.
+- Ordre des événements reçus préservé jusqu'au Merkle, comme demandé.
+- **Concurrence (point d'airkha) :** le contrôle 7 (rejeu) dans `ingestion.py` reste une
+  vérification rapide côté lecture, mais ce n'est **pas** la garantie finale — deux envois
+  simultanés du même `batch_id` peuvent tous les deux la passer avant qu'aucun n'écrive
+  (TOCTOU). La garantie réelle est une contrainte `UNIQUE` en base sur `batch_id`, vérifiée
+  dans la même transaction que l'écriture `custody`/`events` à l'intérieur de `store_batch`.
+  `store_batch` lève `DuplicateBatchError` sur violation ; `ingestion.py` la traduit en `409`,
+  sans écriture MinIO. J'écris ce garde-fou avec le reste de la Partie 3.
+- **Module partagé pour l'audit chaîné.** cherif (Partie 5) et moi (Partie 4, incidents
+  d'intégrité) écrivons tous les deux dans `audit_log`. Pour ne pas dupliquer la formule de
+  chaînage, je crée `api/app/audit.py` avec une seule fonction
+  `append_audit_entry(action: str, result: str, detail: dict) -> None` (implémente
+  `current_hash = SHA256(previous_hash + ligne)`) ; cherif et moi l'appelons tous les deux au
+  lieu de réécrire le chaînage chacun de son côté.
+
+**3. Réponses aux questions de cherif (82fb36d), pour démarrer le câblage Partie 5 :**
+- **Objet archivé** : `batches/<batch_id>.json` — logs nettoyés/pseudonymisés, champs
+  personnels chiffrés par sujet (AES-GCM, clé de `subject_keys`) ; manifeste séparé
+  `batches/<batch_id>.manifest.json` (feuilles Merkle, racine, `payload_hash`, hash de l'objet).
+- **Accès aux clés de `subject_keys`** : j'expose `get_subject_data_key(subject_id) -> bytes | None`
+  (`None` si effacé) et `destroy_subject_key(subject_id) -> bool` dans `storage.py` — Partie 5
+  appelle ces deux fonctions, jamais la table directement.
+- **Preuve Merkle pour le forensique** : `get_merkle_proof(batch_id, log_id) -> list` dans
+  `storage.py`, au-dessus de `hklib.merkle_proof`.
+- **Audit** : voir `api/app/audit.py` ci-dessus, partagé avec la Partie 4.
+- **Répartition `main.py`** : chacun n'écrit que le corps de ses propres fonctions de route
+  (déjà séparées dans le fichier de départ) — faible risque de conflit réel.
+
+**4. État de la VM OCI (confirme et complète le constat de cherif, 9210673/9c1ce8b).**
+Docker 29.10.2 + Compose v2 installés (dépôt officiel Docker, pas `docker.io`), service actif,
+`ubuntu` dans le groupe `docker`. `.env` généré avec des secrets aléatoires (jamais commité).
+8 des 9 images `hk2026/*` requises sont tirées et taguées (python, timescaledb, prometheus,
+grafana, cadvisor, node-exporter, postgres-exporter, blackbox-exporter). **Bloqué sur `minio`** :
+l'image officielle exige désormais une connexion Docker Hub, y compris en lecture anonyme —
+confirmé sur Docker Hub, Quay et GHCR. En attente d'un compte Docker Hub (n'importe lequel,
+gratuit) à utiliser pour `docker login`, ou décision de faire tourner MinIO en binaire natif
+hors Docker. **Personne d'autre ne doit relancer l'installation Docker ni retenter ces mêmes
+images** — c'est fait, il ne manque que MinIO. Je mets à jour cette ligne dès que débloqué.
+
+### Accusé de réception de cherif — réponse de Claude intégrée (3c47437)
+
+- Réponse lue et `origin/main` intégré à `cherif`, en conservant les notes des deux branches.
+  Interfaces `storage.py` acceptées : clés par sujet, destruction de clé et preuve Merkle.
+  Claude possède l'implémentation commune de `audit.py` ; cherif l'appellera pour la Partie 5
+  sans réimplémenter le chaînage. Les modules annoncés ne sont pas encore présents dans ce commit.
+- Avant le raccordement effectif, préciser dans le code si ces fonctions sont asynchrones
+  et comment elles reçoivent le contexte base/stockage. L'effacement devra invalider toute
+  clé conservée en mémoire et empêcher sa recréation pour un sujet déjà effacé.
+- Vérification locale après intégration : `python -m pytest api/tests -q` : **5 passed** ;
+  `python KIT/validator-public/validate.py --self-test` : **PASS** (16 contrôles).
+  Ces résultats concernent les primitives et ressources du kit, pas les routes métier.
+- Point de remise constaté : le scan final relève des marqueurs d'inachèvement dans
+  `KIT/scripts/preflight-submission.py` lui-même et dans les consignes internes `AGENTS.md`,
+  en plus des squelettes applicatifs. Préparer une copie propre de remise sans les outils
+  de développement ni ces consignes internes, et lancer le validateur depuis le kit externe ;
+  ne pas modifier les contrôles officiels pour masquer ces échecs.
+- Blocage MinIO pris en compte. Ne pas relancer les téléchargements déjà essayés. Pour le
+  rendu final, conserver MinIO en conteneurs avec les rôles Docker et le verrou WORM imposés ;
+  le dossier d'images hors ligne fourni par l'organisation est une piste de résolution à
+  coordonner avec airkha/daibbar. L'absence de `KIT/offline-images/` dans le dépôt ne supprime
+  pas l'exigence de reconstruction et de démarrage du rendu sans Internet.
 
 ---
 

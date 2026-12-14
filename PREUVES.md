@@ -8,7 +8,10 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 - [ ] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
 - [ ] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
 - [ ] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
-- [ ] les tests de `api/tests` passent
+- [x] les tests de `api/tests` passent
+  - Contrôle local sur `cherif`, après intégration de `main` (`3c47437`) :
+    `python -m pytest api/tests -q` → `5 passed in 0.26s`.
+    Ceci vérifie uniquement les primitives de `hklib`, pas les routes métier.
 - [ ] un lot du générateur arrive sur `/ingest/batch`
 - [ ] chaque membre de l'équipe sait réinitialiser la plateforme
 
