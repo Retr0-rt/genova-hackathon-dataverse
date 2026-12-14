@@ -32,6 +32,12 @@ from minio import Minio
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from psycopg_pool import AsyncConnectionPool
 
+import urllib3
+
+from . import integrity  # Partie 4 (daibbar) : détection et réparation
+from . import storage  # Partie 3 (daibbar) : nettoyage, stockage, preuve
+from . import ingestion
+
 BUCKET = "logs"
 NODES = ("n1", "n2", "n3")
 
@@ -58,6 +64,16 @@ class Settings:
 
 
 MINIO_HOSTS = {"n1": "warm-n1:9000", "n2": "cold-n2:9000", "n3": "cold-n3:9000"}
+
+
+def _minio_http_client() -> urllib3.PoolManager:
+    """Délais courts et peu de réessais : un MinIO arrêté doit échouer en millisecondes,
+    pas bloquer ~6 s dans les réessais par défaut (Partie 4 : N2 en panne, aucun 5xx)."""
+    return urllib3.PoolManager(
+        timeout=urllib3.Timeout(connect=1.0, read=10.0),
+        maxsize=32,
+        retries=urllib3.Retry(total=1, backoff_factor=0.1, status_forcelist=[500, 502, 503, 504]),
+    )
 
 
 # --- les 14 métriques obligatoires (noms exacts, ne pas renommer) ----------------
@@ -156,9 +172,11 @@ async def check_minio(app: FastAPI, node: str) -> dict:
         ok = await asyncio.wait_for(asyncio.to_thread(app.state.minio[node].bucket_exists, BUCKET), timeout=2)
         status = "healthy" if ok else "degraded"
         metrics.storage_healthy.labels(node=node).set(1 if ok else 0)
+        app.state.node_up[node] = bool(ok)
         return {"status": status, "latency_ms": round((time.perf_counter() - start) * 1000, 2)}
     except Exception as exc:  # noqa: BLE001
         metrics.storage_healthy.labels(node=node).set(0)
+        app.state.node_up[node] = False
         return {"status": "unhealthy", "detail": type(exc).__name__}
 
 
@@ -190,27 +208,24 @@ async def db_watch(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from importlib.util import find_spec
-    from . import ingestion
-
-    app.state.storage = None
-    if find_spec(f"{__package__}.storage") is not None:
-        from . import storage
-        app.state.storage = storage
     settings = Settings()
     app.state.settings = settings
     app.state.db = AsyncConnectionPool(settings.db_dsn, min_size=2, max_size=10, open=False)
     await app.state.db.open(wait=False)
     app.state.minio = {
-        node: Minio(MINIO_HOSTS[node], access_key=settings.minio_user, secret_key=settings.minio_password, secure=False)
+        node: Minio(MINIO_HOSTS[node], access_key=settings.minio_user, secret_key=settings.minio_password,
+                    secure=False, http_client=_minio_http_client())
         for node in NODES
     }
+    app.state.metrics = metrics
+    app.state.node_up = {node: True for node in NODES}
+    app.state.integrity = integrity.IntegrityState()
     _init_label_sets()
     window = app.state.pow_window = ingestion.Window()
     metrics.pow_window_events.set_function(window.count)
     metrics.pow_difficulty.set_function(window.difficulty)
-    watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app))]
-    # À vous : démarrer ici vos tâches de fond (vérificateur d'intégrité, réplication...).
+    watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app)),
+                asyncio.create_task(integrity.integrity_loop(app))]
     yield
     for watcher in watchers:
         watcher.cancel()
@@ -263,26 +278,26 @@ def todo(part: str) -> JSONResponse:
 
 @app.post("/ingest/batch")
 async def ingest_batch(request: Request):
-    from . import ingestion
-
     ip = request.client.host if request.client else ""
-    status, body = await ingestion.ingest(request.app, await request.body(), ip, metrics, request.app.state.storage)
+    status, body = await ingestion.ingest(request.app, await request.body(), ip, metrics, storage)
     return JSONResponse(body, status_code=status)
 
 
 @app.get("/storage/status")
-async def storage_status():
-    return todo("partie 3")
+async def storage_status(request: Request):
+    return await storage.get_storage_status(request.app)
 
 
 @app.get("/integrity/status")
-async def integrity_status():
-    return todo("partie 4")
+async def integrity_status(request: Request):
+    return await integrity.get_status(request.app)
 
 
 @app.post("/integrity/verify")
-async def integrity_verify():
-    return todo("partie 4")
+async def integrity_verify(request: Request):
+    if not integrity.jury_authorized(request.app, request.headers.get("authorization")):
+        return JSONResponse({"detail": "jeton jury requis"}, status_code=401)
+    return await integrity.run_pass(request.app)
 
 
 @app.get("/forensics/search")

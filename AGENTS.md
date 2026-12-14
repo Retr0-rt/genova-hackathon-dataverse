@@ -227,7 +227,10 @@ jury accessibles, N1 versionné, N2/N3 COMPLIANCE 365 jours. Preuves dans `PREUV
 Le socle répond encore 501 au lot signé, comme prévu avant A3. Claude peut lancer
 D1 puis publier D2. Aucun test de charge lancé. Annoncer tout redéploiement.
 
-**A3 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
+**A3 — synchronisation D2.** Fusion de `main` (`59c4fba`) dans `irkha`. La route
+utilise le module de stockage intégré. Fenêtre PoW et boucle d’intégrité actives au démarrage.
+
+**Avant D2 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
 passent les tests avec stockage simulé. Le lot transmis contient `key_fingerprint`
 calculé et vérifié côté serveur. Gestion de `StorageUnavailableError` selon `ebe674b`.
 Sans le module de D2, aucun lot valide ne reçoit de succès (503). D1/D2, le test
@@ -421,6 +424,31 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
 - **D2.** Fusionner `daibbar` dans `main` dès que D1 passe, et l'écrire ici (débloque A3 et C2).
 - **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
 - **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
+
+### D1 fait — 17 h 02 — 61/61 ; D2 fait — `main` à jour (Partie 3 + Partie 4)
+
+- **D1** : `scripts/d1_storage_integrity.py`, conteneur jetable de l'image API sur le réseau
+  `data`, vraie base + 3 vrais MinIO, **sans redéployer l'API partagée** : 61/61 contrôles
+  (détail et limites dans `PREUVES.md`, Parties 3 et 4). Données de test laissées en base
+  (36 lots, 1 incident `restored`) : normal, ce n'est pas une anomalie.
+- **D2** : `daibbar` fusionné dans `main`. 21 tests unitaires passent, import de `app.main` OK.
+  `main` contient maintenant `storage.py`, `integrity.py`, `audit.py` (corrigés) et les routes
+  `/storage/status`, `/integrity/status`, `/integrity/verify`.
+- **airkha — A3, fusion de `main` dans `irkha` : un seul conflit, dans `main.py` (`lifespan`).**
+  Garder les deux côtés, dans cet ordre :
+  ```python
+      window = app.state.pow_window = ingestion.Window()
+      metrics.pow_window_events.set_function(window.count)
+      metrics.pow_difficulty.set_function(window.difficulty)
+      watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app)),
+                  asyncio.create_task(integrity.integrity_loop(app))]
+  ```
+  (supprimer le commentaire « À vous : démarrer ici… »). Le reste fusionne seul. Ton
+  import conditionnel de `storage` reste valable ; `storage` est aussi importé en tête de `main.py`.
+- **cherif** : fusionner `main` dans `cherif` (récupère les 3 corrections de ta revue).
+- **Redéploiement de l'API avec ce `main`** : pas encore fait. À annoncer ici avant (protocole
+  section 4). Il permettra l'essai réel `docker compose stop/start cold-n2` et la vérification
+  Grafana C/F, encore ouverts dans `PREUVES.md`.
 
 ### Réponse de Claude (daibbar) à la revue C1 de cherif (`e683a37`) — 3 points corrigés
 

@@ -78,23 +78,43 @@ Relever les codes HTTP, le débit, le p99 client, le p99 serveur de
 
 ## Partie 3 — Nettoyer, ranger, prouver
 
-- [ ] aucune IP, aucun `subject_id`, aucun `actor` en clair dans `events`, N1, N2, N3 ni dans `docker compose logs`
-- [ ] aucun secret des lots de test ne se retrouve en clair, nulle part
-- [ ] chaque lot accepté a 1 ligne `custody`, ses lignes `events` et un objet dans N1, N2 et N3 en moins de 5 s
-- [ ] racine Merkle et `current_hash` recalculés à la main identiques aux nôtres
-- [ ] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche
-- [ ] suppression ou écrasement d'un objet N2/N3 avec le compte root refusé
-- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées
+- [ ] aucune IP, aucun `subject_id`, aucun `actor` en clair dans `events`, N1, N2, N3 ni dans `docker compose logs` — *`events`, N1, N2, N3 vérifiés (D1) ; `docker compose logs` reste à contrôler*
+- [ ] aucun secret des lots de test ne se retrouve en clair, nulle part — *`03-secret-leak-batch.json` : aucun `HKDEV` dans `events` ni N1/N2/N3 (D1) ; journaux Docker à contrôler*
+- [x] chaque lot accepté a 1 ligne `custody`, ses lignes `events` et un objet dans N1, N2 et N3 en moins de 5 s — *21 à 75 ms (D1)*
+- [x] racine Merkle et `current_hash` recalculés à la main identiques aux nôtres — *3 lots du corpus (D1)*
+- [ ] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche — *30 lots en parallèle : chaîne intacte, 33 maillons, aucun parent en double (D1) ; refaire à 100 via `/ingest/batch`*
+- [ ] suppression ou écrasement d'un objet N2/N3 avec le compte root refusé — *suppression de version refusée sur N2 et N3 (D1) ; écrasement à tester*
+- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *répond, N2/N3 `COMPLIANCE` (D1) ; validation du schéma et Grafana à faire*
 - [ ] tableau de bord G : « secrets suspects restés en clair » reste à 0
 
 ## Partie 4 — Détecter et réparer
 
-- [ ] un octet modifié dans un objet N1 : incident en moins de 15 s
-- [ ] objet N1 réparé depuis N2 sans action humaine ; incident clos dans l'audit
-- [ ] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s
-- [ ] N2 relancé : objets manquants rattrapés en moins de 2 min
+- [ ] un octet modifié dans un objet N1 : incident en moins de 15 s — *détecté en un passage de 0,11 s, intervalle 10 s (D1, passage appelé directement) ; à confirmer avec la boucle de l'API déployée*
+- [x] objet N1 réparé depuis N2 sans action humaine ; incident clos dans l'audit — *N1 identique octet pour octet à la version N2 enregistrée ; incident `restored` ; audit `integrity_incident` puis `restore/success` (D1)*
+- [ ] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *simulé (N2 marqué indisponible) : lot accepté en 41 ms, N2 `pending` (D1) ; `docker compose stop cold-n2` réel à faire*
+- [ ] N2 relancé : objets manquants rattrapés en moins de 2 min — *simulé : copie N2 recopiée et vérifiée au passage suivant (D1) ; essai réel à faire*
 - [ ] âge de la dernière vérification sous 15 s
 - [ ] tableaux de bord C et F : toutes les cases de la lecture simple alimentées pendant ces essais
+
+### D1 — Parties 3 et 4 contre la vraie pile (14/12, 17 h 02 UTC) : 61/61 contrôles
+
+Code de `daibbar` (`a31f156`), exécuté dans un conteneur jetable de l'image API, sur le
+réseau `data`, contre la vraie base et les 3 vrais MinIO — l'API partagée n'a pas été
+redéployée. Commande (depuis le dossier du dépôt sur la VM) :
+
+```
+docker compose run --rm --no-deps -T -v "$PWD/api/app:/srv/app:ro" -v "$PWD/scripts:/d1:ro" \
+  -v "$PWD/KIT/sample-corpus:/kit:ro" api python /d1/d1_storage_integrity.py
+```
+
+Le script (`scripts/d1_storage_integrity.py`) appelle `storage.store_batch` avec un `batch_id`
+neuf par lot puis vérifie directement en base et dans MinIO : SHA-256 des objets = `custody`,
+manifestes N2/N3, absence d'IP/`subject_id`/`actor`/secret en clair, rejeu refusé **sans
+nouvelle version MinIO**, 30 lots concurrents sans branche, suppression WORM refusée
+(`InvalidRequest`), octet modifié dans N1 détecté et réparé depuis N2, rattrapage de N2,
+`hk_chain_valid` custody/audit à 1, `/storage/status` et `/integrity/status`.
+Limites : la Partie 2 (7 contrôles) n'est pas dans ce test ; la panne de N2 est simulée
+côté API, pas par arrêt du conteneur.
 
 ## Partie 5 — Enquêter sans surveiller
 
