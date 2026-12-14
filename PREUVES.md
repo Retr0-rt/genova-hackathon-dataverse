@@ -1,5 +1,12 @@
 # Preuves — équipe genova
 
+**Remise : 20:00 UTC le 14 décembre 2026. Référence de compétition : horloge UTC de la VM.**
+
+Les anciens libellés « Casablanca » étaient décalés de +1 h : leurs heures ont été
+normalisées ici. Les timestamps déjà UTC sont conservés. Les noms et données brutes
+des rapports JSON restent inchangés ; leurs dates ISO-8601 permettent de retrouver
+les instants exacts malgré certains noms de fichiers hérités.
+
 Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez sa preuve juste en dessous : commande lancée et résultat, requête SQL, capture (fichier dans `preuves/`). Le jury refait les mêmes vérifications.
 
 ## Partie 1 — Démarrer le socle
@@ -58,7 +65,7 @@ Sur `main` à `ebe674b`, après `git pull --ff-only origin main`, les neuf image
 - `python3 -B KIT/validator-public/validate.py --self-test` — PASS (16 contrôles du KIT).
   Ces résultats ne prouvent ni la persistance réelle ni les performances HTTP.
 
-### Essai A4 réservé le 14/12 de 19 h 15 à 19 h 45 (Casablanca)
+### Essai A4 réservé le 14/12 de 18 h 15 à 18 h 45 (UTC)
 
 Depuis un client avec le générateur du KIT et la clé de développement autorisée,
 utiliser une graine différente par passage et le port API de la pile partagée.
@@ -79,7 +86,7 @@ Vérifier également la disponibilité de `/health` pendant les envois.
 
 ### Vérifications de bout en bout
 
-**Deuxième A4 — 14/12, 19:46:34–19:48:37 Casablanca, API `d4f5cd5`.**
+**Deuxième A4 — 14/12, 18:46:34–18:48:37 UTC, API `d4f5cd5`.**
 Même générateur sur la VM, même commande de charge et nouvelle graine.
 Les 900 lots de 500 ont reçu HTTP 202 ; le compteur serveur confirme
 450 000 événements acceptés. Durée effective d’envoi : 110,05 s.
@@ -88,10 +95,10 @@ des succès de 9 987,72 à 5 307,50 ms (−46,9 %). Sur les 900 observations ser
 10 seulement sont ≤ 2,5 s : le p99 dépasse la dernière borne finie.
 Les cibles de 15 000 événements/s et 50 ms restent hors d’atteinte sur cette mesure.
 Les 46 sondes de santé ont répondu HTTP 200, avec un maximum de 1,580 s.
-À la fin, chaque nœud avait trois objets en attente ; à 19:48:44, les trois
+À la fin, chaque nœud avait trois objets en attente ; à 18:48:44, les trois
 compteurs étaient à zéro et `/health` renvoyait `healthy`.
 
-**A4 — 14/12, 19:18:01–19:20:10 Casablanca, API `6c6874a`.** Générateur du KIT
+**A4 — 14/12, 18:18:01–18:20:10 UTC, API `6c6874a`.** Générateur du KIT
 exécuté sur la VM vers le port publié en boucle locale, avec les paramètres ci-dessus.
 Les 30 secondes représentent la durée d’envoi visée ; l’envoi effectif a pris 116,699 s
 après préparation. Le client et la pile partageaient les ressources de la VM.
@@ -201,7 +208,7 @@ et l'affectation du singleton dans `lifespan` diffèrent de `019a656`.
 Les cases exigeant des lignes SQL, des objets WORM et des mesures Grafana réels restent
 ouvertes : tests de bout en bout différés jusqu'à A1, aucun déploiement effectué par cherif.
 
-### C3 réel — 14/12 à 19:00:52 Casablanca (18:00:52 UTC), version déployée `6c6874a`
+### C3 réel — 14/12 à 18:00:52 UTC, version déployée `6c6874a`
 
 **61 contrôles réussis, 0 échec, durée du scénario : 0,283 s.** Rapport complet :
 `preuves/C3-20261214-180055Z.json`. Exécution de `scripts/c3_forensics.py` sur le
@@ -239,7 +246,7 @@ détecteur ; après retrait des seuls marqueurs connus dans un SELECT diagnostiq
 mot de passe synthétique et un marqueur suivi d'un mot de passe : ils restent détectés.
 Preuve : `preuves/C3-detector-20261214.json`. Aucun compteur ni détecteur n'a été modifié.
 La proposition SQL n'est pas retenue (décision de Claude, `48637b0`) : daibbar modifiera
-notre sortie en `[REDACTED:<kind>]` après 19:45 Casablanca, puis airkha redéploiera.
+notre sortie en `[REDACTED:<kind>]` après 18:45 UTC, puis airkha redéploiera.
 Après l'essai réel N2 et libération de la pile par daibbar, vérifier le corpus
 `03-secret-leak-batch.json` et la case G à 0. La case Partie 3 « suspects = 0 » reste ouverte.
 
@@ -253,7 +260,7 @@ Après l'essai réel N2 et libération de la pile par daibbar, vérifier le corp
 - [ ] archive décompressée dans un dossier neuf : démarre réseau coupé, `healthy` en moins de 5 min
 - [ ] `README.md` complet, aucun `.env` ni clé privée dans l'archive
 
-### Observation passive C4 — 2026-12-14 19:15 +0100
+### Observation passive C4 — 2026-12-14 18:15 UTC
 
 Rapport : `preuves/C4-20261214-1915.json`. État : `no_ingestion_observed` ; 25/25
 échantillons exploitables sur 120,009 s, aucune erreur de collecte. Aucun événement
@@ -265,13 +272,13 @@ Collecte en lecture seule des métriques, sans lancement de charge ni redéploie
 
 ### A4 — mesure du faux positif connu pendant la charge, détecteur officiel inchangé
 
-À **19:21:52 Casablanca**, `hk_db_secret_scan_suspects = 1017` ; les compteurs API
+À **18:21:52 UTC**, `hk_db_secret_scan_suspects = 1017` ; les compteurs API
 valaient 450 011 événements reçus et 196 007 acceptés. Instantané :
 `preuves/C4-secret-detector-20261214-182156Z.json`. Ces compteurs cumulatifs ne donnent
 pas à eux seuls le débit ni un bilan final de pertes : les résultats client d'airkha
 et la fenêtre exacte d'envoi restent nécessaires.
 
-À **19:23:03 Casablanca**, le compteur instantané est revenu à **0**, mais la vraie
+À **18:23:03 UTC**, le compteur instantané est revenu à **0**, mais la vraie
 requête du panneau G, sur sa fenêtre par défaut de 15 minutes,
 `max_over_time(hk_db_secret_scan_suspects[15m])`, vaut encore **1042** : la case est
 rouge à cause du faux positif connu du marqueur `[SECRET:]` avant correction.
@@ -279,20 +286,20 @@ Rapport : `preuves/C4-G-secret-panel-20261214-182306Z.json`.
 
 Conformément à la décision de Claude (`48637b0`), **ne pas modifier
 `monitoring/exporters/postgres-queries.yaml`**, les compteurs ou les archives pour
-faire passer la case au vert. Corriger notre marqueur après 19:45 ; lors du contrôle
+faire passer la case au vert. Corriger notre marqueur après 18:45 ; lors du contrôle
 post-déploiement avec `03-secret-leak-batch.json`, relever à la fois le compteur
 instantané et le maximum du panneau. Son historique peut encore contenir les anciens
 faux positifs jusqu'à expiration de la fenêtre ; ne pas annoncer « reste à 0 » avant
 de l'avoir réellement observé sur la période du test.
 
-La collecte passive des métriques API a été prolongée jusqu'à 19:45. Une seconde
-collecte à partir de 19:21:56, toutes les 10 s, inclut le compteur officiel obtenu
+La collecte passive des métriques API a été prolongée jusqu'à 18:45. Une seconde
+collecte à partir de 18:21:56, toutes les 10 s, inclut le compteur officiel obtenu
 par Prometheus depuis le réseau du conteneur. Les rapports finaux seront ajoutés
 après la fin de cette fenêtre ; aucune charge ni aucun redéploiement par cherif.
 
 ### A4 — rapprochement avec les mesures client publiées par airkha (`4f4b358`)
 
-Créneau effectivement mesuré : **19:18:01–19:20:10 Casablanca**, API `6c6874a`.
+Créneau effectivement mesuré : **18:18:01–18:20:10 UTC**, API `6c6874a`.
 Commande et paramètres (URL privée conservée hors du dépôt) :
 
 ```bash
@@ -325,9 +332,9 @@ Les lots sont horodatés avant leur préparation/envoi ; les 508 refus `clock` r
 des refus de fraîcheur conformes au contrôle. Ne pas désactiver cette règle pour
 faire passer le test. **Aucune case de validation finale de charge n'est cochée.**
 Le faux positif du marqueur `[SECRET:]` est un point de mesure distinct de ces
-limites de débit et de latence. Le gel de déploiement reste respecté jusqu'à 19:45.
+limites de débit et de latence. Le gel de déploiement reste respecté jusqu'à 18:45.
 
-### Observation passive C4 — 2026-12-14 19:20 +0100
+### Observation passive C4 — 2026-12-14 18:20 UTC
 
 Rapport : `preuves/C4-20261214-1920.json`. État : `load_observed` ; 298/298 échantillons exploitables. Débit serveur moyen : 3.367 événements/s ; p99 serveur estimé : 2.5 s.
 
@@ -335,7 +342,7 @@ Compteur officiel de secrets suspects (min/max observés) : None. Avant le corre
 
 Collecte en lecture seule des métriques, sans lancement de charge ni redéploiement. La commande et le p99 du générateur client doivent être fournis par airkha. Ces observations ne suffisent pas à cocher la validation de charge finale.
 
-### Observation passive C4 — 2026-12-14 19:21 +0100
+### Observation passive C4 — 2026-12-14 18:21 UTC
 
 Rapport : `preuves/C4-20261214-1921.json`. État : `no_ingestion_observed` ; 139/139 échantillons exploitables. Débit serveur moyen : 0.0 événements/s ; p99 serveur estimé : None s.
 
