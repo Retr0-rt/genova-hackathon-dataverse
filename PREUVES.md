@@ -5,12 +5,36 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 ## Partie 1 — Démarrer le socle
 
 - [ ] `docker compose up -d --pull never` démarre les 12 services, réseau coupé
-- [ ] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
-- [ ] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
-- [ ] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
-- [ ] les tests de `api/tests` passent
-- [ ] un lot du générateur arrive sur `/ingest/batch`
+- [x] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
+- [x] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
+- [x] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
+- [x] les tests de `api/tests` passent
+- [x] un lot du générateur arrive sur `/ingest/batch`
 - [ ] chaque membre de l'équipe sait réinitialiser la plateforme
+
+### Contrôles OCI du 14 décembre, 16 h 57 à 16 h 59 UTC
+
+Sur `main` à `ebe674b`, après `git pull --ff-only origin main`, les neuf images
+étaient présentes. La VM restait connectée. Le démarrage réseau coupé reste à prouver.
+
+- `docker compose build --pull=false api` puis `docker compose up -d --pull never --no-build`
+  et `docker compose ps -a` — 11 services actifs, contrôles de santé API, hot et
+  cAdvisor au vert, `storage-init` terminé avec code 0.
+- `curl -fsS "http://127.0.0.1:${HK_PUBLIC_PORT}/health"` — healthy. Latences en ms
+  de hot, N1, N2 et N3 respectivement 0,80 / 2,04 / 2,01 / 2,01.
+- Requêtes GET anonymes sur Grafana via `curl -fsS` — `/api/health` renvoie
+  `database=ok`, `/api/dashboards/home` renvoie « HK 2026 — Synthèse du jury ».
+  `/api/search` liste aussi War Room et A, B, C, D, F, G.
+- `docker compose exec -T api python -` avec les clients de `app.init_storage`.
+  `get_bucket_versioning("logs").status` renvoie `Enabled` sur les trois nœuds.
+  `get_object_lock_config("logs")` sur N2 et N3 renvoie `COMPLIANCE`, `(365, 'Days')`.
+- `python -B -m pytest api/tests -q -p no:cacheprovider` dans le venv de tests —
+  5 réussites sur le socle, puis 13 tests et 8 sous-tests réussis dans une copie isolée
+  de `irkha` à `979c935`. Import de `app.main` réussi sur cette copie.
+- Dans le conteneur API, `generate_batch` du KIT avec la clé de développement,
+  horodatage courant, graine 1329, scénario normal, un événement et 8 bits.
+  Empreinte conforme à la configuration. `POST /ingest/batch` renvoie 501 sur le socle.
+  Ce contrôle prouve uniquement que la requête atteint la route.
 
 ## Partie 2 — Recevoir les lots sans se faire tromper
 

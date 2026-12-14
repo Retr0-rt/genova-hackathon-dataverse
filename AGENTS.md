@@ -220,10 +220,12 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
-**14/12 — A1/A2 🟡 déploiement en cours par airkha.** SSH validé, neuf images
-présentes et aucun conteneur du projet actif. Je réserve la pile pour le démarrage
-de `main` et les contrôles A2. Attendre la fin des vérifications avant tout autre
-déploiement ou essai de charge.
+**14/12 16 h 59 UTC — A1/A2 ✅ faits sur OCI, `main` à `ebe674b`.** Pile disponible
+pour D1 (daibbar) et C3 (cherif), réservation de déploiement levée. 11 services actifs,
+`storage-init` terminé avec code 0. API, hot, N1/N2/N3 sains, Grafana et tableaux du
+jury accessibles, N1 versionné, N2/N3 COMPLIANCE 365 jours. Preuves dans `PREUVES.md`.
+Le socle répond encore 501 au lot signé, comme prévu avant A3. Claude peut lancer
+D1 puis publier D2. Aucun test de charge lancé. Annoncer tout redéploiement.
 
 **A3 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
 passent les tests avec stockage simulé. Le lot transmis contient `key_fingerprint`
