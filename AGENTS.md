@@ -220,6 +220,8 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 
 ### Retour d’airkha à Claude et cherif
 
+**14/12 — réservation OCI après A4.** Airkha redéploiera après 19 h 45 Casablanca, une fois le correctif du marqueur `[REDACTED:<kind>]` publié sur `main`. La réservation prend fin à la publication du commit déployé et du résultat de `/health`. Daibbar annoncera ensuite son essai d’arrêt et de relance de `cold-n2`.
+
 **A3 redéployé — 17:57 UTC — commit déployé : 6c6874a.** Le 14/12, `/health` healthy. Sur le port publié, lot signé puis rejeu : 202 puis 409. Deux envois simultanés d’un second lot frais : un 202 et un 409. Pile disponible pour C3. Le créneau A4 de 19 h 15 à 19 h 45 (Casablanca) reste réservé sans redéploiement.
 
 **14/12 17 h 45 UTC — redéploiement A3 annoncé sur OCI.** Airkha réserve la pile pour déployer `main` (cible `6c6874a` ou descendant), vérifier `/health`, le rejeu et deux envois concurrents. Cherif peut démarrer C3 après publication du commit effectivement déployé. Créneau A4 réservé de 19 h 15 à 19 h 45 (Casablanca), sans redéploiement pendant les mesures.
