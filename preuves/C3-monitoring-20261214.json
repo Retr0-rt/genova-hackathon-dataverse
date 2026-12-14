@@ -1,0 +1,137 @@
+{
+  "panels": {
+    "G_redactions": {
+      "query": "sum(increase(hk_secret_redactions_total[5m]))",
+      "status": "success",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1797271333.117,
+            "3.01553355704698"
+          ]
+        }
+      ]
+    },
+    "G_secrets_suspects": {
+      "query": "max_over_time(hk_db_secret_scan_suspects[5m])",
+      "status": "success",
+      "result": [
+        {
+          "metric": {
+            "instance": "postgres-exporter:9187",
+            "job": "postgres",
+            "server": "hot:5432"
+          },
+          "value": [
+            1797271333.118,
+            "3"
+          ]
+        }
+      ]
+    },
+    "G_acces_refuses": {
+      "query": "sum(increase(hk_forensic_access_total{result=\"denied\"}[5m]))",
+      "status": "success",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1797271333.119,
+            "6.031107382550337"
+          ]
+        }
+      ]
+    },
+    "G_exports_bloques": {
+      "query": "sum(increase(hk_forensic_denials_total{reason=\"export\"}[5m]))",
+      "status": "success",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1797271333.12,
+            "1.0051879194630873"
+          ]
+        }
+      ]
+    },
+    "G_personnes_effacees": {
+      "query": "hk_privacy_subjects{state=\"erased\"}",
+      "status": "success",
+      "result": [
+        {
+          "metric": {
+            "__name__": "hk_privacy_subjects",
+            "instance": "api:8080",
+            "job": "api",
+            "state": "erased"
+          },
+          "value": [
+            1797271333.12,
+            "1"
+          ]
+        }
+      ]
+    },
+    "G_audit_intact": {
+      "query": "hk_chain_valid{chain=\"audit\"}",
+      "status": "success",
+      "result": [
+        {
+          "metric": {
+            "__name__": "hk_chain_valid",
+            "chain": "audit",
+            "instance": "api:8080",
+            "job": "api"
+          },
+          "value": [
+            1797271333.121,
+            "1"
+          ]
+        }
+      ]
+    },
+    "WarRoom_acces": {
+      "query": "sum by (result) (increase(hk_forensic_access_total[5m]))",
+      "status": "success",
+      "result": [
+        {
+          "metric": {
+            "result": "allowed"
+          },
+          "value": [
+            1797271333.122,
+            "13.067530201342283"
+          ]
+        },
+        {
+          "metric": {
+            "result": "denied"
+          },
+          "value": [
+            1797271333.122,
+            "6.031167785234899"
+          ]
+        }
+      ]
+    },
+    "WarRoom_effacements": {
+      "query": "sum(hk_privacy_erasure_total{result=\"success\"})",
+      "status": "success",
+      "result": [
+        {
+          "metric": {},
+          "value": [
+            1797271333.122,
+            "1"
+          ]
+        }
+      ]
+    }
+  },
+  "grafana_dashboard": {
+    "uid": "hk2026-jury-g",
+    "title": "Épreuve G — Piège éthique"
+  }
+}

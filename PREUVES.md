@@ -9,6 +9,13 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 - [x] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
 - [x] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
 - [x] les tests de `api/tests` passent
+  - Contrôle local sur `cherif`, après intégration de `main` (`3c47437`) :
+    `python -m pytest api/tests -q` → `5 passed in 0.26s`.
+    Ceci vérifie uniquement les primitives de `hklib`, pas les routes métier.
+  - Après synchronisation de `main` (`fadef6b`), `irkha` (`cd0f897`) et
+    `daibbar` (`ee58e7b`) : `python -m pytest api/tests -q` → `54 passed in 2.72s`.
+    Périmètre : 5 primitives, 41 cas de politique d'accès et 8 cas de masquage ;
+    aucune validation SQL/MinIO ou de démarrage HTTP n'en découle.
 - [x] un lot du générateur arrive sur `/ingest/batch`
 - [ ] chaque membre de l'équipe sait réinitialiser la plateforme
 
@@ -132,22 +139,22 @@ second corps sur la même route et obtenu un 202 et un 409.
 
 ## Partie 3 — Nettoyer, ranger, prouver
 
-- [ ] aucune IP, aucun `subject_id`, aucun `actor` en clair dans `events`, N1, N2, N3 ni dans `docker compose logs` — *`events`, N1, N2, N3 vérifiés (D1) ; `docker compose logs` reste à contrôler*
-- [ ] aucun secret des lots de test ne se retrouve en clair, nulle part — *`03-secret-leak-batch.json` : aucun `HKDEV` dans `events` ni N1/N2/N3 (D1) ; journaux Docker à contrôler*
+- [x] aucune IP, aucun `subject_id`, aucun `actor` en clair dans `events`, N1, N2, N3 ni dans `docker compose logs` — *`events`, N1, N2, N3 vérifiés (D1) ; `docker compose logs` complet (3 080 lignes, 14/12 19:00) : 0 valeur du corpus, 0 `HKDEV`. Seules IP présentes : celles des membres de l'équipe dans le journal d'accès de Grafana (consultation des tableaux), aucune donnée de log*
+- [x] aucun secret des lots de test ne se retrouve en clair, nulle part — *`03-secret-leak-batch.json` : aucun `HKDEV` dans `events` ni N1/N2/N3 (D1) ni dans `docker compose logs` ; marqueur `[REDACTED:<kind>]` non reconnu par le détecteur officiel (tests sur les 5 gabarits)*
 - [x] chaque lot accepté a 1 ligne `custody`, ses lignes `events` et un objet dans N1, N2 et N3 en moins de 5 s — *21 à 75 ms (D1)*
 - [x] racine Merkle et `current_hash` recalculés à la main identiques aux nôtres — *3 lots du corpus (D1)*
-- [ ] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche — *30 lots en parallèle : chaîne intacte, 33 maillons, aucun parent en double (D1) ; refaire à 100 via `/ingest/batch`*
+- [x] après 100 lots envoyés en parallèle, la chaîne n'a aucune branche — *après les deux essais A4 (900 lots concurrents chacun) : 1 531 maillons, 1 531 `previous_hash` distincts, `hk_chain_valid{chain="custody"}` = 1 (14/12 19:00)*
 - [ ] suppression ou écrasement d'un objet N2/N3 avec le compte root refusé — *suppression de version refusée sur N2 et N3 (D1) ; écrasement à tester*
-- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *répond, N2/N3 `COMPLIANCE` (D1) ; validation du schéma et Grafana à faire*
+- [ ] `/storage/status` répond selon le schéma ; zones 3 et 4 de Grafana alimentées — *réponse validée contre `KIT/contracts/storage-status.schema.json` (jsonschema, 14/12 19:00) : conforme ; lecture des zones 3 et 4 de Grafana non relevée*
 - [ ] tableau de bord G : « secrets suspects restés en clair » reste à 0
 
 ## Partie 4 — Détecter et réparer
 
-- [ ] un octet modifié dans un objet N1 : incident en moins de 15 s — *détecté en un passage de 0,11 s, intervalle 10 s (D1, passage appelé directement) ; à confirmer avec la boucle de l'API déployée*
+- [x] un octet modifié dans un objet N1 : incident en moins de 15 s — *API déployée `d4f5cd5`, 14/12 19:00:08 : 1 octet modifié dans `batches/384dce89-….json` sur N1 → incident détecté ET réparé depuis N2 en **9,4 s**, statut `restored`, sans action humaine*
 - [x] objet N1 réparé depuis N2 sans action humaine ; incident clos dans l'audit — *N1 identique octet pour octet à la version N2 enregistrée ; incident `restored` ; audit `integrity_incident` puis `restore/success` (D1)*
-- [ ] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *simulé (N2 marqué indisponible) : lot accepté en 41 ms, N2 `pending` (D1) ; `docker compose stop cold-n2` réel à faire*
-- [ ] N2 relancé : objets manquants rattrapés en moins de 2 min — *simulé : copie N2 recopiée et vérifiée au passage suivant (D1) ; essai réel à faire*
-- [ ] âge de la dernière vérification sous 15 s
+- [x] N2 arrêté : ingestion sans `5xx`, N2 indisponible visible dans Grafana en moins de 30 s — *essai réel 14/12 18:52–18:55 (heure VM = Casablanca) sur `d4f5cd5` : 200/200 lots signés acceptés en 202 pendant la panne, aucun 5xx ; `hk_storage_healthy{node="n2"}` à 0 dès le retour de `docker compose stop` ; `/health` = `degraded`, n2 `unhealthy`. Lecture Grafana non chronométrée séparément (Prometheus non publié sur l'hôte)*
+- [x] N2 relancé : objets manquants rattrapés en moins de 2 min — *essai réel : 200 copies N2 en attente → 0 en **16 s** après `docker compose start cold-n2`, recopiées et relues (SHA-256) ; 0 écriture N2 échouée ; `hk_chain_valid` custody et audit = 1 ; `/health` healthy*
+- [x] âge de la dernière vérification sous 15 s — *API déployée : `/integrity/status` → âge 3,7 s, passage de 0,04 s, intervalle 10 s*
 - [ ] tableaux de bord C et F : toutes les cases de la lecture simple alimentées pendant ces essais
 
 ### D1 — Parties 3 et 4 contre la vraie pile (14/12, 17 h 02 UTC) : 61/61 contrôles
@@ -172,14 +179,69 @@ côté API, pas par arrêt du conteneur.
 
 ## Partie 5 — Enquêter sans surveiller
 
-- [ ] sans rôle, dossier ou justification : `403` et une ligne d'audit
-- [ ] avec les trois en-têtes : résultat masqué, preuve Merkle valide, historique de garde
-- [ ] une seule approbation : pas de contenu déchiffré ; deux : contenu déchiffré, audité
-- [ ] export massif refusé
-- [ ] après effacement : données du sujet illisibles partout, Merkle et chaîne de garde toujours valides
-- [ ] l'effacement exige les deux approbations et laisse une preuve consultable
-- [ ] chaîne `audit_log` recalculée intacte ; zone 5 de Grafana alimentée
-- [ ] tableau de bord G : accès refusés, exports bloqués, personnes effacées, « journal d'audit intact » affichés
+Premier incrément local : `python -m pytest api/tests -q` → **46 passed**,
+dont 41 cas de politique d'accès dans `test_access.py`. Les scénarios couvrent les
+en-têtes requis, la double approbation, les secrets vides, la pagination, le quota
+glissant et concurrent, et les métadonnées d'audit pseudonymisées.
+Ces tests n'utilisent aucune base ni archive et ne prouvent pas encore l'audit durable,
+le déchiffrement, l'effacement ou les routes HTTP ; les cases ci-dessous restent ouvertes.
+
+Raccordement C2 : `.venv/Scripts/python.exe -m pytest api/tests -q` →
+**114 passed in 4.84s**. Exécution locale Windows/Python 3.13, FastAPI 0.115.12 et
+Starlette 0.46.2. Les tests C2 utilisent les quatre vraies routes HTTP, avec audit,
+connexion SQL et stockage simulés ; le chiffrement/déchiffrement du contenu est réel.
+Validation du contrat `forensic-proof.schema.json` par JSON Schema 2020-12, y compris
+ses formats UUID/date, en accès masqué, déchiffré et après effacement simulé.
+Preuve absente → `503` audité ; preuve altérée → `409` ; aucun résultat → `404`.
+Sont aussi vérifiés : audit avant accès, absence de données si l'audit échoue, quota
+non contourné par `X-Forwarded-For`, filtres SQL paramétrés, copies d'archives vérifiées,
+effacement idempotent et reprise après panne de l'audit final.
+Le contrôle AST de `main.py` confirme que seules les signatures/corps des quatre routes
+et l'affectation du singleton dans `lifespan` diffèrent de `019a656`.
+Les cases exigeant des lignes SQL, des objets WORM et des mesures Grafana réels restent
+ouvertes : tests de bout en bout différés jusqu'à A1, aucun déploiement effectué par cherif.
+
+### C3 réel — 14/12 à 19:00:52 Casablanca (18:00:52 UTC), version déployée `6c6874a`
+
+**61 contrôles réussis, 0 échec, durée du scénario : 0,283 s.** Rapport complet :
+`preuves/C3-20261214-180055Z.json`. Exécution de `scripts/c3_forensics.py` sur le
+Python de l'image API, en vrai HTTP vers `127.0.0.1:8080`, puis vérifications directes
+sur PostgreSQL et les trois MinIO. Commande dans le dossier du dépôt de la VM :
+
+```bash
+docker compose exec -T api python - --deployment 6c6874a < scripts/c3_forensics.py
+```
+
+Le script a été transmis sur stdin depuis le poste de cherif, sans changer les fichiers
+ni redéployer la VM. Les SHA-256 des fichiers déployés `main.py`, `forensics.py` et
+`ingestion.py` ont été comparés aux blobs Git de `6c6874a` et correspondent.
+Un seul lot synthétique de trois événements est créé ; seule sa propre clé de sujet
+est détruite. Références techniques conservées dans le rapport (batch/log/pseudonymes).
+
+- [x] sans rôle, dossier ou justification : `403` et une ligne d'audit — *3 refus et 3 vérifications directes d'audit (C3)*
+- [x] avec les trois en-têtes : résultat masqué, preuve Merkle valide, historique de garde — *contenu `[MASKED]`, preuve recalculée et chaîne de garde valide (C3)*
+- [x] une seule approbation : pas de contenu déchiffré ; deux : contenu déchiffré, audité — *A seul et B seul refusés ; A+B déchiffre le vrai contenu avant effacement ; secret toujours masqué (C3)*
+- [x] export massif refusé — *10e requête à limite 100 : `429`, avec motif `export` en audit ; aucun quota réinitialisé (C3)*
+- [x] après effacement : données du sujet illisibles partout, Merkle et chaîne de garde toujours valides — *`wrapped_key IS NULL`, `destroyed_at IS NOT NULL`, lecture de clé impossible, API `[ERASED]` avec A+B ; SHA-256 des trois archives et quatre hash de garde inchangés (C3)*
+- [x] l'effacement exige les deux approbations et laisse une preuve consultable — *jeton absent/invalide et approbations absentes refusés sans détruire la clé ; succès audité et retrouvé par `/audit/access?action=erase&result=success` (C3)*
+- [x] chaîne `audit_log` recalculée intacte ; zone 5 de Grafana alimentée — *`audit.verify_chain` réel retourne vrai ; compteurs War Room non vides dans Prometheus, rapport de monitoring ci-dessous*
+- [x] tableau de bord G : accès refusés, exports bloqués, personnes effacées, « journal d'audit intact » affichés — *dashboard `hk2026-jury-g` servi par Grafana ; requêtes des quatre panneaux non vides : refus > 0, exports > 0, effacés = 1, audit = 1*
+
+Monitoring : `preuves/C3-monitoring-20261214.json` contient les réponses Prometheus et
+la confirmation du dashboard G via l'API Grafana. Les incréments glissants sont des
+estimations Prometheus, pas des comptes entiers du scénario.
+
+**Point distinct : corriger notre marqueur de masquage, sans modifier le détecteur :** le panneau G « secrets suspects »
+atteint 3 sur notre lot, car l'expression du kit reconnaît le mot `SECRET:token` dans
+le marqueur de remplacement `[SECRET:token]`. Vérification SQL sur nos seules lignes :
+3 lignes exactement `C3 [SECRET:token]`, **0 marqueur brut HKDEV**, 3 faux positifs du
+détecteur ; après retrait des seuls marqueurs connus dans un SELECT diagnostique, 0 suspect. Tests SELECT sur un
+mot de passe synthétique et un marqueur suivi d'un mot de passe : ils restent détectés.
+Preuve : `preuves/C3-detector-20261214.json`. Aucun compteur ni détecteur n'a été modifié.
+La proposition SQL n'est pas retenue (décision de Claude, `48637b0`) : daibbar modifiera
+notre sortie en `[REDACTED:<kind>]` après 19:45 Casablanca, puis airkha redéploiera.
+Après l'essai réel N2 et libération de la pile par daibbar, vérifier le corpus
+`03-secret-leak-batch.json` et la case G à 0. La case Partie 3 « suspects = 0 » reste ouverte.
 
 ## Partie 6 — Tenir la charge et remettre
 
@@ -190,3 +252,77 @@ côté API, pas par arrêt du conteneur.
 - [ ] `validate.py --base-url` et `preflight-submission.py --stage final` : PASS
 - [ ] archive décompressée dans un dossier neuf : démarre réseau coupé, `healthy` en moins de 5 min
 - [ ] `README.md` complet, aucun `.env` ni clé privée dans l'archive
+
+### Observation passive C4 — 2026-12-14 19:15 +0100
+
+Rapport : `preuves/C4-20261214-1915.json`. État : `no_ingestion_observed` ; 25/25
+échantillons exploitables sur 120,009 s, aucune erreur de collecte. Aucun événement
+accepté pendant cette première fenêtre ; p99 non mesurable faute de nouveaux lots.
+Compteur 5xx inchangé et chaîne d'audit à 1. Ne pas interpréter cette fenêtre comme
+une validation du scénario 15 000 événements/s : les envois ont commencé plus tard.
+
+Collecte en lecture seule des métriques, sans lancement de charge ni redéploiement. La commande et le p99 du générateur client doivent être fournis par airkha. Ces observations ne suffisent pas à cocher la validation de charge finale.
+
+### A4 — mesure du faux positif connu pendant la charge, détecteur officiel inchangé
+
+À **19:21:52 Casablanca**, `hk_db_secret_scan_suspects = 1017` ; les compteurs API
+valaient 450 011 événements reçus et 196 007 acceptés. Instantané :
+`preuves/C4-secret-detector-20261214-182156Z.json`. Ces compteurs cumulatifs ne donnent
+pas à eux seuls le débit ni un bilan final de pertes : les résultats client d'airkha
+et la fenêtre exacte d'envoi restent nécessaires.
+
+À **19:23:03 Casablanca**, le compteur instantané est revenu à **0**, mais la vraie
+requête du panneau G, sur sa fenêtre par défaut de 15 minutes,
+`max_over_time(hk_db_secret_scan_suspects[15m])`, vaut encore **1042** : la case est
+rouge à cause du faux positif connu du marqueur `[SECRET:]` avant correction.
+Rapport : `preuves/C4-G-secret-panel-20261214-182306Z.json`.
+
+Conformément à la décision de Claude (`48637b0`), **ne pas modifier
+`monitoring/exporters/postgres-queries.yaml`**, les compteurs ou les archives pour
+faire passer la case au vert. Corriger notre marqueur après 19:45 ; lors du contrôle
+post-déploiement avec `03-secret-leak-batch.json`, relever à la fois le compteur
+instantané et le maximum du panneau. Son historique peut encore contenir les anciens
+faux positifs jusqu'à expiration de la fenêtre ; ne pas annoncer « reste à 0 » avant
+de l'avoir réellement observé sur la période du test.
+
+La collecte passive des métriques API a été prolongée jusqu'à 19:45. Une seconde
+collecte à partir de 19:21:56, toutes les 10 s, inclut le compteur officiel obtenu
+par Prometheus depuis le réseau du conteneur. Les rapports finaux seront ajoutés
+après la fin de cette fenêtre ; aucune charge ni aucun redéploiement par cherif.
+
+### A4 — rapprochement avec les mesures client publiées par airkha (`4f4b358`)
+
+Créneau effectivement mesuré : **19:18:01–19:20:10 Casablanca**, API `6c6874a`.
+Commande et paramètres (URL privée conservée hors du dépôt) :
+
+```bash
+python3 KIT/generator-dev/hk2026_generator.py load --url "$API_URL/ingest/batch" \
+  --rate 15000 --duration 30 --batch-size 500 --difficulty 8 --seed "$(date +%s)"
+```
+
+Les 30 s sont l'objectif d'envoi ; airkha mesure **116,699 s d'envoi effectif après
+préparation**. Le générateur et les services partageaient les ressources de la VM.
+
+| Mesure | Résultat constaté | Conclusion |
+|---|---|---|
+| 900 lots de 500 événements, client | 362 réponses `202`, 508 réponses `422`, 30 erreurs de transport | Aucun succès inventé pour les erreurs réseau |
+| Débit confirmé client | 1 551 événements/s | Cible 15 000 non atteinte |
+| p99 client des succès | 9 987,72 ms | Latence élevée |
+| Compteurs serveur, delta | 392 lots / 196 000 événements acceptés, 508 refus de fraîcheur | Les 30 acceptations supplémentaires correspondent à l'écart agrégé des erreurs de transport |
+| p99 serveur | **> 2,5 s**, au-delà de la dernière borne finie | Cible ≤ 50 ms non atteinte ; aucune estimation finie fiable |
+| Santé mesurée par airkha | 61/61 HTTP 200, maximum 753 ms | API disponible pendant cette mesure |
+| Réplication en fin d'essai | 0 objet en attente sur N1/N2/N3 | Pas de retard restant signalé |
+
+Vérification indépendante de cherif par différence entre le premier échantillon C4
+et un instantané après l'envoi : **196 000 événements acceptés, 392 lots mesurés,
+aucun redémarrage API, compteur HTTP 5xx inchangé**. Les 392 nouvelles observations
+sont dans la borne `+Inf` au-delà de 2,5 s : rapport
+`preuves/C4-server-counters-20261214-182811Z.json` et échantillons sources.
+La moyenne sur toute la fenêtre passive, incluant l'attente sans envoi, n'est pas le
+débit effectif du générateur ; utiliser les temps d'airkha pour celui-ci.
+
+Les lots sont horodatés avant leur préparation/envoi ; les 508 refus `clock` restent
+des refus de fraîcheur conformes au contrôle. Ne pas désactiver cette règle pour
+faire passer le test. **Aucune case de validation finale de charge n'est cochée.**
+Le faux positif du marqueur `[SECRET:]` est un point de mesure distinct de ces
+limites de débit et de latence. Le gel de déploiement reste respecté jusqu'à 19:45.

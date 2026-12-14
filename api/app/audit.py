@@ -91,3 +91,27 @@ async def verify_chain(app) -> bool:
                 return False
             previous_hash = current
     return True
+
+
+async def read_access_entries(app, *, limit: int, offset: int, action: str | None = None,
+                              result: str | None = None, case_id: str | None = None) -> list[dict[str, Any]]:
+    """Lecture filtrée et paginée ; case_id est déjà pseudonymisé par le contrôleur."""
+    if not 1 <= limit <= 100 or offset < 0 or offset + limit > 1_000:
+        raise ValueError("invalid audit pagination")
+    clauses, values = [], []
+    for column, value in (("action", action), ("result", result), ("case_id", case_id)):
+        if value is not None:
+            clauses.append(f"{column} = %s")
+            values.append(value)
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(
+            "SELECT seq, at, action, role, case_id, reason, result, details, previous_hash, current_hash"
+            " FROM audit_log" + where + " ORDER BY seq DESC LIMIT %s OFFSET %s", (*values, limit, offset),
+        )
+        rows = await cur.fetchall()
+    columns = ("seq", "at", "action", "role", "case_id", "reason", "result", "details", "previous_hash", "current_hash")
+    entries = [dict(zip(columns, row)) for row in rows]
+    for entry in entries:
+        entry["at"] = entry["at"].isoformat()
+    return entries

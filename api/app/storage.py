@@ -64,15 +64,19 @@ _SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 
 def redact_secrets(text: str) -> tuple[str, dict[str, int]]:
-    """Remplace chaque secret reconnu par `[SECRET:<kind>]` ; renvoie le texte
+    """Remplace chaque secret reconnu par `[REDACTED:<kind>]` ; renvoie le texte
     masqué et le nombre de remplacements par famille (token/password/cookie/key),
-    pour alimenter `hk_secret_redactions_total{kind=...}`."""
+    pour alimenter `hk_secret_redactions_total{kind=...}`.
+
+    Marqueur `[REDACTED:…]` et non `[SECRET:…]` : le détecteur officiel du kit
+    (`monitoring/exporters/postgres-queries.yaml`) reconnaît `secret:<x>` comme un secret
+    en clair, donc notre propre marqueur le déclenchait (faux positif, tableau de bord G)."""
     counts: dict[str, int] = {}
 
     def _make_repl(kind: str):
         def _repl(_match: re.Match[str]) -> str:
             counts[kind] = counts.get(kind, 0) + 1
-            return f"[SECRET:{kind}]"
+            return f"[REDACTED:{kind}]"
         return _repl
 
     masked = text
@@ -104,6 +108,36 @@ def _wrap_key(master_key: str, raw_key: bytes) -> bytes:
 def _unwrap_key(master_key: str, wrapped: bytes) -> bytes:
     nonce, ciphertext = wrapped[:12], wrapped[12:]
     return AESGCM(_kek(master_key)).decrypt(nonce, ciphertext, None)
+
+
+async def get_or_create_subject_keys(app, master_key: str, subject_pseudos: set[str]) -> dict[str, bytes | None]:
+    """Clés de données de TOUS les sujets d'un lot en 2 à 3 requêtes (au lieu d'une par
+    événement : 500 allers-retours par lot faisaient tomber le débit à ~1 500 évén./s).
+
+    Même règle que `get_or_create_subject_key` : `None` pour un sujet effacé, jamais recréé.
+    """
+    if not subject_pseudos:
+        return {}
+    pseudos = sorted(subject_pseudos)
+    query = "SELECT subject_pseudo, wrapped_key, destroyed_at FROM subject_keys WHERE subject_pseudo = ANY(%s)"
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(query, (pseudos,))
+        rows = await cur.fetchall()
+        missing = set(pseudos) - {row[0] for row in rows}
+        if missing:
+            new_rows = [(p, _wrap_key(master_key, AESGCM.generate_key(bit_length=256))) for p in sorted(missing)]
+            async with conn.cursor() as ins:
+                await ins.executemany(
+                    "INSERT INTO subject_keys (subject_pseudo, wrapped_key) VALUES (%s, %s)"
+                    " ON CONFLICT (subject_pseudo) DO NOTHING", new_rows)
+            await conn.commit()
+            # Une requête concurrente a pu créer certaines clés : on relit la version qui fait foi.
+            cur = await conn.execute(query, (sorted(missing),))
+            rows += await cur.fetchall()
+    keys: dict[str, bytes | None] = {}
+    for pseudo, wrapped, destroyed_at in rows:
+        keys[pseudo] = None if destroyed_at is not None or wrapped is None else _unwrap_key(master_key, bytes(wrapped))
+    return keys
 
 
 async def get_or_create_subject_key(app, master_key: str, subject_pseudo: str) -> bytes | None:
@@ -194,7 +228,7 @@ def decrypt_personal_blob(raw_key: bytes, blob_b64: str) -> bytes:
 
 # --- traitement d'un événement reçu ---------------------------------------------
 
-async def _process_event(app, settings, raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, int]]:
+def _process_event(settings, raw: dict[str, Any], keys: dict[str, bytes | None]) -> tuple[dict[str, Any], dict[str, Any], dict[str, int]]:
     hmac_key = settings.hmac_key
     src_pseudo = hklib.pseudonym(hmac_key, raw["src_ip"])
     dst_pseudo = hklib.pseudonym(hmac_key, raw["dst_ip"])
@@ -217,7 +251,7 @@ async def _process_event(app, settings, raw: dict[str, Any]) -> tuple[dict[str, 
         "content_masked": masked_text,
     }
 
-    raw_key = await get_or_create_subject_key(app, settings.master_key, subject_pseudo)
+    raw_key = keys.get(subject_pseudo)
     if raw_key is None:
         personal_encrypted = None  # sujet déjà effacé : rien de réversible stocké pour lui
     else:
@@ -343,8 +377,10 @@ async def store_batch(app, batch: dict[str, Any], required_difficulty: int) -> d
     cleaned_rows: list[dict[str, Any]] = []
     archive_logs: list[dict[str, Any]] = []
     redaction_totals: dict[str, int] = {}
+    keys = await get_or_create_subject_keys(
+        app, settings.master_key, {hklib.pseudonym(settings.hmac_key, raw["subject_id"]) for raw in logs})
     for index, raw in enumerate(logs):
-        cleaned, archived_entry, counts = await _process_event(app, settings, raw)
+        cleaned, archived_entry, counts = _process_event(settings, raw, keys)
         cleaned["leaf_index"] = index
         cleaned["leaf_hash"] = leaves_hex[index]
         cleaned_rows.append(cleaned)
@@ -530,3 +566,80 @@ async def get_storage_status(app) -> dict[str, Any]:
         "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "nodes": nodes,
     }
+
+
+# --- lectures bornées pour les contrôleurs Partie 5 (cherif) ---------------------
+
+async def search_forensic_records(app, query: str, kind: str, limit: int, offset: int) -> list[dict[str, Any]]:
+    """Recherche paramétrée dans l'index Hot ; aucune clé ni donnée brute renvoyée."""
+    conditions = {
+        "uuid": ("(e.log_id = %s::uuid OR e.batch_id = %s::uuid)", 2),
+        "pseudonym": ("(e.src_ip_pseudo = %s OR e.dst_ip_pseudo = %s)", 2),
+        "hash": ("(e.leaf_hash = %s OR c.payload_hash = %s OR c.merkle_root = %s"
+                 " OR c.current_hash = %s OR c.storage->'n1'->>'sha256' = %s"
+                 " OR c.storage->'n2'->>'sha256' = %s OR c.storage->'n3'->>'sha256' = %s)", 7),
+    }
+    if kind not in conditions or not 1 <= limit <= 100 or offset < 0 or offset + limit > 1_000:
+        raise ValueError("invalid forensic lookup")
+    condition, count = conditions[kind]
+    sql = (
+        "SELECT e.log_id::text, e.batch_id::text, e.subject_pseudo, e.leaf_hash, e.leaf_index,"
+        " c.seq, c.source_module, c.received_at, c.merkle_root, c.signature_valid,"
+        " c.integrity_status, c.storage FROM events e JOIN custody c ON c.batch_id = e.batch_id"
+        f" WHERE {condition} ORDER BY c.seq, e.leaf_index LIMIT %s OFFSET %s"
+    )
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(sql, (*([query] * count), limit, offset))
+        rows = await cur.fetchall()
+    columns = ("log_id", "batch_id", "subject_pseudo", "leaf_hash", "leaf_index", "seq",
+               "source_module", "received_at", "merkle_root", "signature_valid", "integrity_status", "storage")
+    return [dict(zip(columns, row)) for row in rows]
+
+
+async def read_custody_chain(app, through_seq: int) -> list[tuple]:
+    """Maillons nécessaires à la vérification de garde, dans l'ordre canonique."""
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(
+            "SELECT previous_hash, current_hash, batch_id::text, payload_hash, merkle_root,"
+            " created_at, source_module, pow_nonce, pow_difficulty FROM custody"
+            " WHERE seq <= %s ORDER BY seq", (through_seq,),
+        )
+        return await cur.fetchall()
+
+
+async def get_subject_erasure_state(app, subject_pseudo: str) -> dict[str, Any]:
+    """Un sujet inconnu et un sujet actif donnent le même statut public."""
+    async with app.state.db.connection() as conn:
+        cur = await conn.execute(
+            "SELECT destroyed_at FROM subject_keys WHERE subject_pseudo = %s", (subject_pseudo,),
+        )
+        row = await cur.fetchone()
+    at = row[0] if row else None
+    return {"erased": at is not None, "destroyed_at": at.isoformat() if at else None}
+
+
+async def get_forensic_archive_entry(app, record: dict[str, Any], cache: dict | None = None) -> dict[str, Any]:
+    """Lit une copie dont les octets correspondent au hash attendu de custody."""
+    for node in ("n2", "n3", "n1"):
+        entry = (record.get("storage") or {}).get(node) or {}
+        if entry.get("status") != "ok":
+            continue
+        try:
+            # Cache limité à la requête et aux seuls objets encore chiffrés,
+            # pour éviter 100 lectures du même lot sur une page de résultats.
+            archive = cache.get(entry["sha256"]) if cache is not None else None
+            if archive is None:
+                data = await get_object(app, node, entry["key"], entry.get("version_id"))
+                if hklib.sha256_hex(data) != entry["sha256"]:
+                    continue
+                archive = json.loads(data)
+                if cache is not None:
+                    cache[entry["sha256"]] = archive
+            if archive.get("batch_id") != record["batch_id"]:
+                continue
+            for event in archive["logs"]:
+                if event.get("log_id") == record["log_id"] and event.get("subject_pseudo") == record["subject_pseudo"]:
+                    return event
+        except Exception:  # noqa: BLE001 - une autre copie vérifiée peut être disponible
+            continue
+    raise StorageUnavailableError("verified archive unavailable")

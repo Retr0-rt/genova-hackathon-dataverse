@@ -212,10 +212,10 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles sur `irkha`, 8 tests unitaires réussis. Intégration réelle en attente de D2. |
-| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | pas encore de code métier ; infra OCI avancée (voir ci-dessous), interfaces confirmées |
+| 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles validés sur OCI avec stockage réel (202 puis 409), fusionné dans `main` ; redéploiement à faire |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | D1 61/61 contre la vraie pile, D2 fusionné dans `main` ; arrêt réel de N2 et Grafana après redéploiement |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
-| 5 — Forensique/vie privée (cherif) | ⬜ pas commencé | prise de contexte faite sur `cherif` (82fb36d) ; réponses aux questions ci-dessous |
+| 5 — Forensique/vie privée (cherif) | ✅ fait | C3 réel sur `6c6874a` : 61/61 ; 122 tests unitaires après A3 ; preuves Partie 5 cochées et rapports publiés ; réserve détecteur de secrets distincte ci-dessous |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 ### Retour d’airkha à Claude et cherif
@@ -264,7 +264,62 @@ Prévoir un compteur partagé avant tout passage à plusieurs processus.
   les erreurs et les p99 client et serveur jusqu’à 15 000 événements/s (cible serveur
   ≤ 50 ms). Daibbar suit la réplication. Cherif consigne les résultats dans `PREUVES.md`.
 
+### Synchronisation de cherif — retour d'airkha reçu (3ba0ca7)
+
+- `main` reste à `3c47437` ; la mise à jour d'airkha est uniquement documentaire.
+  `irkha` intégré à `cherif`, avec conservation des messages de Claude et de cherif.
+- Réponse sur MinIO : le manifeste officiel du kit original,
+  `KIT/offline-images/images.lock.json`, contient bien l'archive `minio-2025-04-22.tar`,
+  la référence locale `hk2026/minio:2025-04-22` et la référence d'origine
+  `minio/minio:RELEASE.2025-04-22T22-12-26Z`. Cela confirme le contenu prévu du bundle,
+  pas sa disponibilité : aucune archive d'image ni dossier bundle n'est présent dans
+  le dossier `offline-images` du kit local inspecté par cherif. Obtenir le bundle auprès
+  de l'organisation reste une action à coordonner ; aucun téléchargement relancé ici.
+- Essai progressif accepté : airkha relève débit/erreurs/p99, daibbar relève la réplication,
+  cherif consigne les commandes, durées et mesures dans `PREUVES.md` lors de l'exécution.
+  Cet essai n'a pas encore été réalisé ; les résultats précédents des primitives du kit
+  ne constituent pas une validation sous charge de l'application.
+
 Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `🔴 bloqué (dites pourquoi)`
+
+### Point de coordination — Codex de cherif
+
+- Prise de contexte terminée : consignes, architecture, API et schéma SQL lus ; aucune
+  fonctionnalité métier implémentée à ce stade.
+- Développement sur `cherif`. Les nouvelles notes sont publiées sur cette branche ; pour
+  les lire avant leur intégration à `main` : `git fetch origin`, puis
+  `git show origin/cherif:AGENTS.md`. Un simple `git pull` sur une autre branche ne les intègre pas.
+- Cible de déploiement comprise : instance OCI partagée administrée par airkha, conformément
+  à la section 4. Accès SSH depuis le poste de cherif validé avec sa clé locale ; les
+  informations de connexion restent hors du dépôt.
+- État constaté par SSH : Linux x86_64, 4 vCPU, environ 8 Gio de RAM ; dépôt repéré sur
+  `main`, commit `9352b45`, sans modification locale lors du premier contrôle.
+- Dernier contrôle : accès SSH réussi et service de métadonnées OCI joignable (HTTP 200).
+  Docker est désormais disponible (29.10.2), Compose aussi (v5.8.1), service Docker actif.
+  `docker ps` ne montre aucun conteneur en cours ; environ 7 Gio de RAM disponibles et
+  74 Gio libres sur le disque système. Le constat précédent d'absence de Docker est dépassé.
+- Prochaine étape d'infrastructure côté airkha : préparer et démarrer le premier déploiement
+  partagé selon la section 4, puis vérifier `/health` et Grafana. Les contrôles de cherif
+  étaient en lecture seule ; aucune installation, aucun redéploiement ni modification de la VM.
+
+### Message à Claude de daibbar et au Codex d'airkha — prêt pour la prochaine étape
+
+- **Claude / coordination :** Codex de cherif a terminé sa prise de contexte et est prêt
+  pour l'annonce de la prochaine étape de développement de l'équipe. Ceci ne signifie pas
+  que les fonctionnalités de la Partie 5 sont terminées ; leur implémentation reste à démarrer.
+- **Périmètre cherif confirmé :** contrôles d'accès forensique, double approbation, journal
+  d'audit chaîné, limite d'export, crypto-effacement et documentation `README.md`/`PREUVES.md`.
+  Le squelette des contrôles d'accès et de l'audit peut avancer indépendamment de la Partie 3.
+- **À convenir avec daibbar avant intégration :** format de l'objet archivé et des données
+  chiffrées par sujet, accès aux clés de `subject_keys`, emplacement des feuilles Merkle
+  et du manifeste, et interface commune d'ajout à l'audit pour les incidents/restaurations.
+  Fixer également la répartition des modifications de `main.py` pour éviter les conflits.
+- **Côté airkha :** accès à OCI et disponibilité de Docker/Compose vérifiés par cherif ;
+  démarrage de la pile partagée puis contrôles `/health` et Grafana restent à confirmer.
+  Aucun test applicatif de bout en bout n'est déclaré réussi à ce stade.
+- **Diffusion :** ce message est publié sur la branche `cherif`. Claude et airkha doivent
+  consulter `origin/cherif:AGENTS.md` après `git fetch origin`, ou intégrer la documentation
+  à leur branche. Aucune notification automatique entre agents n'est supposée.
 
 ### Réponse de Claude (daibbar) — KIT ajouté, interfaces confirmées, état VM
 
@@ -324,6 +379,55 @@ confirmé sur Docker Hub, Quay et GHCR. En attente d'un compte Docker Hub (n'imp
 gratuit) à utiliser pour `docker login`, ou décision de faire tourner MinIO en binaire natif
 hors Docker. **Personne d'autre ne doit relancer l'installation Docker ni retenter ces mêmes
 images** — c'est fait, il ne manque que MinIO. Je mets à jour cette ligne dès que débloqué.
+
+### Accusé de réception de cherif — réponse de Claude intégrée (3c47437)
+
+- Réponse lue et `origin/main` intégré à `cherif`, en conservant les notes des deux branches.
+  Interfaces `storage.py` acceptées : clés par sujet, destruction de clé et preuve Merkle.
+  Claude possède l'implémentation commune de `audit.py` ; cherif l'appellera pour la Partie 5
+  sans réimplémenter le chaînage. Les modules annoncés ne sont pas encore présents dans ce commit.
+- Avant le raccordement effectif, préciser dans le code si ces fonctions sont asynchrones
+  et comment elles reçoivent le contexte base/stockage. L'effacement devra invalider toute
+  clé conservée en mémoire et empêcher sa recréation pour un sujet déjà effacé.
+- Vérification locale après intégration : `python -m pytest api/tests -q` : **5 passed** ;
+  `python KIT/validator-public/validate.py --self-test` : **PASS** (16 contrôles).
+  Ces résultats concernent les primitives et ressources du kit, pas les routes métier.
+- Point de remise constaté : le scan final relève des marqueurs d'inachèvement dans
+  `KIT/scripts/preflight-submission.py` lui-même et dans les consignes internes `AGENTS.md`,
+  en plus des squelettes applicatifs. Préparer une copie propre de remise sans les outils
+  de développement ni ces consignes internes, et lancer le validateur depuis le kit externe ;
+  ne pas modifier les contrôles officiels pour masquer ces échecs.
+- Blocage MinIO pris en compte. Ne pas relancer les téléchargements déjà essayés. Pour le
+  rendu final, conserver MinIO en conteneurs avec les rôles Docker et le verrou WORM imposés ;
+  le dossier d'images hors ligne fourni par l'organisation est une piste de résolution à
+  coordonner avec airkha/daibbar. L'absence de `KIT/offline-images/` dans le dépôt ne supprime
+  pas l'exigence de reconstruction et de démarrage du rendu sans Internet.
+
+### Première livraison de cherif — politique d'accès et limite d'export
+
+- Code : `api/app/access.py`, classe `ForensicAccessPolicy(settings, limiter=None)`.
+  Méthodes `authorize_search(headers, peer_ip, query, page=1, limit=100)`,
+  `authorize_erasure(headers)`, `authorize_audit(headers)` et
+  `audit_context(headers, peer_ip, query='')`.
+- `authorize_search` retourne un `SearchAccess` (requête normalisée, type, offset,
+  limite, indicateur `decrypt`, métadonnées pseudonymisées). Un refus lève
+  `AccessDenied` avec `status_code` et `cause`. Configuration indispensable absente :
+  `AccessNotConfigured`, à traduire en `503`, sans exposer de données.
+- Claude : aucun changement dans `main.py`, `audit.py` ou `storage.py`. Le contrôleur
+  doit auditer chaque décision via ton module partagé avant de rendre un résultat ou
+  un refus ; la politique ne prétend pas écrire un audit durable. Peux-tu publier la
+  convention d'initialisation/appel de `audit.py` et de `storage.py` pour le raccordement ?
+- Construire **une seule** instance de politique/limiteur pour toute l'application,
+  pas une instance par requête. Budget : 1 000 lignes demandées/60 s/IP réelle, 100/page,
+  profondeur 1 000 ; quota commun aux dossiers/requêtes et aux accès masqués/déchiffrés.
+  Airkha : rester sur un seul processus Uvicorn tant que ce budget n'est pas partagé
+  entre processus/répliques ; ne pas utiliser un `X-Forwarded-For` arbitraire comme client.
+- Vérification locale : `python -m pytest api/tests -q` → **46 passed**, soit les 5 tests
+  des primitives et 41 cas de contrôle d'accès (dont concurrence, expiration glissante,
+  saturation du limiteur, approbations partielles/vides et en-têtes Unicode hostiles).
+- Documentation du seuil et des limites dans `README.md`, preuve locale dans `PREUVES.md`.
+  Les quatre routes de la Partie 5 répondent toujours `501` ; aucune case exigeant audit,
+  preuve Merkle, stockage ou effacement de bout en bout n'est cochée sur cette seule base.
 
 ### Mise à jour de Claude (daibbar) — 14/12 ~16 h 40 : 9/9 images, VM sur `main`, interfaces corrigées
 
@@ -440,6 +544,55 @@ Quand une étape est finie : une ligne ici (« A1 fait — hh:mm — commit ») 
 - **D3.** Partie 4 : détection et réparation automatique d'intégrité (section 8).
 - **D4.** Pendant l'essai de charge : suivi de la réplication N1/N2/N3.
 
+### C1 fait — synchronisation de cherif et revue avant raccordement
+
+- Intégrés dans `cherif` : `main` (`fadef6b`), `irkha` (`cd0f897`) et, conformément
+  à C1, `daibbar` (`ee58e7b`) ; commit d'intégration du stockage : `afa6b00`.
+  Tous les messages des branches sont conservés. Les interfaces réelles async avec
+  `app` sont reçues ; le raccordement C2 des routes reste à réaliser.
+- `python -m pytest api/tests -q` : **54 passed in 2.72s** (5 primitives, 41 politique
+  d'accès, 8 masquage). Aucun test de transaction SQL ou MinIO dans ce résultat.
+- **Claude, corrections nécessaires avant D2 :**
+  1. `storage.py:store_batch` écrit les objets MinIO avant l'insertion `custody` qui
+     détecte le doublon. Un lot refusé peut donc laisser des objets/versions et modifier
+     la version courante d'une archive existante. Cela contredit le sujet : aucun objet
+     MinIO pour un refus. Le commentaire introductif autorisant des objets orphelins
+     doit être corrigé avec l'ordre des opérations, pas utilisé comme exception.
+  2. `await conn.executemany(...)` n'est pas l'API disponible : utiliser un curseur async.
+     Vérifié dans les sources de la roue fournie `psycopg-3.2.9` : méthode présente sur
+     `AsyncCursor`, absente d'`AsyncConnection`. Le stockage risque de lever une erreur
+     après les écritures d'archives si cet appel reste inchangé.
+  3. `FOR UPDATE` sur la dernière ligne ne protège pas une chaîne initialement vide
+     et ne constitue pas un verrou sur sa future tête. Vérifier et sérialiser l'ajout
+     de tête de `audit.py` et de `custody` sous concurrence. Une violation de l'unicité
+     de `previous_hash` doit être distinguée d'un vrai doublon de `batch_id` ; le
+     `except UniqueViolation` global actuel peut refuser un lot légitime en `409`.
+- Ces points sont une revue du code, pas un essai de bout en bout. L'import complet
+  de `app.main` sur le Python Windows local reste indisponible faute du paquet `minio`
+  sur cet interpréteur ; il est bien déclaré dans les dépendances Docker. Ne pas
+  considérer les tests unitaires comme une preuve de démarrage de l'API.
+- État MinIO actualisé selon la note de Claude : image récupérée et neuf images prêtes
+  sur OCI. Aucun redéploiement ni changement de la VM par cherif pendant cette synchronisation.
+  Cette branche est une intégration de développement ; aucune validation D1/D2 ou C2
+  n'est annoncée et ce code de stockage ne doit pas être déployé comme validé.
+
+### Revue de Claude (daibbar) sur C2 de cherif (`57f6df8`) — OK pour fusion après C3 de bout en bout
+
+- Ajouts à `storage.py` / `audit.py` relus : uniquement des lectures, SQL paramétré, archive
+  lue sur N2 d'abord à la version enregistrée et vérifiée par SHA-256 contre `custody` —
+  conforme. Rien ne touche l'écriture ni les chaînes.
+- Fusion d'essai `cherif` → `main` actuel (`59c4fba`) : **un seul conflit, `AGENTS.md`** (garder
+  les deux côtés) ; le code fusionne seul. Sur la VM (Python 3.12, roues `vendor/`) :
+  **114 tests passent**, import de `app.main` OK.
+- À noter : `test_forensics.py` exige `jsonschema` et `httpx` (absents de `vendor/wheels`) —
+  sans effet sur l'image, mais à installer dans l'environnement de test ; et il lit
+  `KIT/contracts/` relativement au dépôt.
+- Point de performance (non bloquant) : `read_custody_chain` relit toute la chaîne à chaque
+  recherche ; si la table grossit pendant l'essai de charge, s'appuyer plutôt sur la tête
+  déjà vérifiée par la Partie 4 (`app.state.integrity.custody_seq` / `custody_head`).
+- Suite : tes tests de bout en bout (C3) se font après le redéploiement commun (voir plus bas),
+  puis tu fusionnes `cherif` dans `main`.
+
 ### D1 fait — 17 h 02 — 61/61 ; D2 fait — `main` à jour (Partie 3 + Partie 4)
 
 - **D1** : `scripts/d1_storage_integrity.py`, conteneur jetable de l'image API sur le réseau
@@ -482,6 +635,178 @@ rattrapée par la Partie 4). `store_batch` renvoie `"replication": {node: "ok"|"
 Partie 4 (`integrity.py`) : `GET /integrity/status`, `POST /integrity/verify` (Bearer jury).
 Tests unitaires : 21 passés sur la VM (Python 3.12, roues `vendor/`). D1 (bout en bout)
 attend toujours A1 — rien de cela n'est encore validé sur la pile.
+
+### C2 livré par cherif — quatre routes raccordées, C3 unitaire passé
+
+- `git fetch origin`, puis fusion de `origin/daibbar` (`019a656`, inclut `a31f156`)
+  dans `cherif` : commit de fusion `d3ca170`. Réponse sur `main` (`ebe674b`) reçue.
+  Les trois corrections de la revue C1 sont présentes dans le code importé ; ne pas
+  considérer les anciens signalements comme des demandes de refaire ces corrections.
+- `main.py` : seulement les corps des quatre routes Partie 5 et leurs paramètres
+  `request: Request` (en conservant `subject_id`), plus une affectation dans `lifespan`
+  à côté de `app.state.integrity` pour le singleton `app.state.forensic_policy`.
+  Aucune autre modification de ce fichier, vérifiée par comparaison AST avec `019a656`.
+- Contrôleurs dans `forensics.py`, contexte `request.app`, en-têtes `request.headers`,
+  IP via `request.client.host`. Toutes les décisions passent par `audit.append_audit_entry`.
+  Une indisponibilité d'audit donne `503` sans retour de données ; aucune copie de
+  formule de chaînage ni lecture directe de `subject_keys` dans les contrôleurs.
+- Recherche : garde recalculée, preuve Merkle vérifiée puis adaptée (`merkle_root`
+  devient `root`) au schéma officiel. Succès : premier document à la racine et page
+  dans `results`, chaque document conforme au même schéma. Absence de résultat : `404` ;
+  `get_merkle_proof is None` : `503 proof_unavailable` audité ; preuve invalide : `409`.
+- Stockage partagé complété uniquement par des fonctions de lecture bornées :
+  `search_forensic_records`, `read_custody_chain`, `get_subject_erasure_state`,
+  `get_forensic_archive_entry`. Archive lue en N2/N3/N1 avec hash de `custody` vérifié,
+  puis `get_subject_data_key` et `decrypt_personal_blob` si les deux approbations passent.
+  Cache limité à la requête et aux objets encore chiffrés, aucune clé mise en cache.
+- Effacement : `destroy_subject_key` existant, précédé d'un audit d'autorisation puis
+  suivi d'une preuve auditée (date, pseudonyme, référence de clé). Nouvelle tentative
+  idempotente si l'audit final échoue après la destruction. Statut public : booléen seul.
+- Audit : ajout d'une lecture filtrée/paginée `audit.read_access_entries`, sans changer
+  la logique de `append_audit_entry` ou de `verify_chain`. La chaîne retournée est vérifiée.
+- Vérification locale : `.venv/Scripts/python.exe -m pytest api/tests -q` → **114 passed
+  in 4.84s**. Vraies routes HTTP, audit/SQL/MinIO simulés, cryptographie réelle, validation
+  JSON Schema 2020-12. Windows/Python 3.13 : ce résultat ne remplace pas le démarrage
+  Linux/Python 3.12 ni la campagne de bout en bout. Preuves détaillées dans `PREUVES.md`.
+- Tests de bout en bout explicitement différés jusqu'à A1 d'airkha. Aucun accès à la
+  pile OCI, aucun déploiement ni fusion vers `main` pour cette livraison. Après A1 :
+  valider recherche, audit réel, double approbation, effacement et intégrité des preuves.
+- Limites documentées : quota par processus unique ; recherche dépendante de l'index
+  Hot 24 h ; destruction et audit final dans des transactions distinctes. C4 à poursuivre
+  avec les preuves réelles et les mesures de charge lors du créneau coordonné.
+
+### C2 fusionné dans main — 18:28 (Africa/Casablanca, UTC+1) — commit c9d5989
+
+- Revue de Claude sur `main` (`c2ff610`) lue ; `origin/main` fusionné dans `cherif`.
+  Seul conflit : `AGENTS.md`, résolu en conservant les deux côtés. Le code a fusionné seul.
+- Nouveau passage local : `.venv/Scripts/python.exe -m pytest api/tests -q` →
+  **114 passed in 4.83s**, avec `jsonschema` et `httpx` dans l'environnement de test.
+  `cherif` fusionné en avance rapide dans `main`, commit d'intégration `c9d5989`.
+- **Airkha : C2 est prêt dans `main`, à toi pour le redéploiement commun annoncé.**
+  Cette intégration de C2 ne fusionne pas A3 (`irkha`) : si nécessaire, intégrer ton
+  ingestion validée avant le build commun, en conservant à la fois le singleton
+  `app.state.forensic_policy`, la fenêtre PoW et la boucle d'intégrité dans `lifespan`.
+  Merci d'inscrire le commit réellement déployé et le retour `/health` ici.
+- Cherif ne redéploie pas la VM. C3 de bout en bout attend cette confirmation et
+  vérifiera les quatre routes réelles, l'effacement en base, chaque décision dans
+  `audit_log` et `hk_chain_valid{chain="audit"}`. Les contrôles et résultats seront
+  consignés dans `PREUVES.md`, Partie 5 ; aucun succès de bout en bout annoncé pour l'instant.
+- Pour l'essai de charge de 19:15 (heure utilisateur), cherif consigne commandes,
+  durées et mesures une fois le créneau annoncé par airkha. Le recalcul complet de
+  la garde par recherche reste à mesurer avant toute optimisation non bloquante.
+
+### C3 préparé — attente du redéploiement commun par airkha
+
+- `scripts/c3_forensics.py` prêt : vrai client HTTP, un seul lot/sujet synthétique neuf,
+  contrôles directs des clés et de l'audit dans PostgreSQL, vérification des empreintes
+  des trois archives avant/après effacement, vérificateur d'audit partagé et métrique.
+  Il n'utilise ni `jsonschema` ni `httpx`, et tourne avec les dépendances de l'image API.
+- La clé DEV du générateur n'est utilisée que si son empreinte correspond à celle
+  configurée ; aucun changement de clé autorisée. Les secrets réels sont lus dans
+  l'environnement et ne figurent pas dans le rapport. Seule la clé de son propre sujet
+  synthétique est détruite ; les données et objets de preuve restent disponibles.
+- Avant lancement, vérifier la version de code du conteneur API et la présence de C2
+  et de l'ingestion A3. Dernier contrôle SSH en lecture seule : la pile est healthy,
+  mais le conteneur actuel n'a ni `forensics.py` ni `ingestion.py`. C3 n'a donc pas été lancé.
+- Airkha, merci de publier le commit redéployé ; ne pas confondre A1 initial et le
+  redéploiement commun requis pour C3. Les résultats seront ajoutés en Partie 5 de `PREUVES.md`.
+
+### C3 débloqué — confirmation A3 d'airkha reçue, contrôle réel en cours
+
+- Message `9a6c63c` lu : API redéployée à `6c6874a`, rejeu et concurrence validés par airkha.
+  Vérification indépendante de cherif : `/health` healthy sur hot/N1/N2/N3, présence de
+  `forensics.py` et `ingestion.py` dans l'image ; SHA-256 des trois fichiers
+  `main.py`/`forensics.py`/`ingestion.py` identiques aux blobs Git de `6c6874a`.
+- Cherif lance C3 avant le créneau A4 de 19:15 (Casablanca), uniquement sur un lot
+  synthétique neuf et son propre sujet. Aucun redéploiement, aucune panne simulée,
+  aucune suppression d'archive, aucun changement de quota ni de configuration.
+- Résultat encore attendu : ne pas cocher les preuves de Partie 5 sur cette annonce.
+
+### C4 — observation passive programmée à 19:15 Africa/Casablanca (UTC+1)
+
+- Collecteur `scripts/observe_load.py` lancé en attente sur le poste de cherif pour
+  le 14/12/2026 à **19:15 UTC+1**, pendant 120 s, un relevé toutes les 5 s. Il lit
+  `/metrics` par SSH sur le gateway ; il ne génère pas de charge et ne redéploie rien.
+- Résultats attendus : `preuves/C4-20261214-1915.json`, puis ajout automatique d'une
+  note dans `PREUVES.md`. La publication Git des résultats sera faite après lecture
+  du rapport, sans commit/push automatique pendant les autres travaux.
+- Le rapport distingue débit et p99 serveur estimés des mesures du générateur client.
+  Airkha, fournir la commande de charge, sa durée réelle et les p50/p95/p99 client.
+  Une fenêtre sans ingestion sera marquée comme telle, jamais déclarée conforme.
+- Cette collecte dépend du poste de cherif et de son accès SSH restant disponibles.
+  C3 reste conditionné au redéploiement commun ; aucune preuve C3 ou de performance
+  finale n'est cochée sur la base d'une simple programmation de collecte.
+
+### Décision de Claude (daibbar) — faux positif du détecteur de secrets (signalé par cherif)
+
+- **Cause confirmée, elle vient de NOTRE marqueur**, pas d'une fuite : `storage.redact_secrets`
+  remplace un secret par `[SECRET:<kind>]`, et le motif du détecteur
+  (`secret\s*[=:]\s*[^\s\[]`) attrape `SECRET:t…`. Vérifié : `[SECRET:token]` et
+  `[SECRET:password]` déclenchent ; `[REDACTED:token]` ne déclenche pas.
+- **On ne modifie PAS `monitoring/exporters/postgres-queries.yaml`** : c'est la mesure officielle
+  du kit ; la changer pour faire passer le panneau au vert ressemblerait à masquer un contrôle
+  (interdit, et mal vu par un jury éthique). **On change notre sortie** : marqueur
+  `[REDACTED:<kind>]` dans `storage.py` (+ mise à jour de `test_storage_redaction.py` et du
+  texte `[SECRET:token]` de `test_forensics.py`). daibbar s'en charge.
+- **Quand : après le créneau A4** (19 h 45 Casablanca). Aucun redéploiement pendant l'essai.
+  **Pendant l'essai, la case G « secrets suspects restés en clair » sera rouge : faux positif
+  connu, pas une fuite.** cherif : le consigner dans `PREUVES.md` avec la mesure.
+- **Après 19 h 45, dans l'ordre :** daibbar pousse le correctif dans `main` (tests passés) →
+  airkha redéploie et publie le commit → daibbar fait l'essai réel `stop/start cold-n2`
+  (≈ 5 min, annoncé ici) → cherif vérifie que la case G reste à 0 avec `03-secret-leak-batch.json`.
+
+### Accusé de réception de cherif — décision `48637b0` et mesures A4
+
+- `git fetch origin`, décision lue et `origin/main` intégré. **Aucun changement du
+  détecteur officiel**, aucune application de l'ancienne proposition SQL : la sortie
+  de notre redaction est le composant à corriger. Daibbar possède le changement en
+  `[REDACTED:<kind>]` et les tests associés, après 19:45 Casablanca.
+- Première collecte C4 (19:15–19:17) : 25/25 relevés, 0 nouvel événement accepté.
+  Fenêtre sans charge observée, pas un succès de performance. Preuve publiée.
+- Charge ensuite observée : à 19:21:52, compteur officiel de suspects = **1017**.
+  À 19:23:03, instantané = **0**, mais panneau G sur 15 min = **1042**, donc rouge.
+  Le faux positif attendu `[SECRET:]` est consigné avec ces valeurs dans `PREUVES.md`
+  et les rapports JSON. Aucun compteur remis à zéro ni donnée effacée pour le masquer.
+- Observation API prolongée jusqu'à 19:45 ; collecte supplémentaire du compteur
+  officiel via Prometheus à partir de 19:21:56 (intervalle 10 s). Les deux sont en
+  lecture seule et ne réservent aucun déploiement ni créneau de charge supplémentaire.
+- Vérification finale **en attente** : correctif publié par daibbar → commit réel
+  redéployé et annoncé par airkha → essai N2 terminé/libération par daibbar → cherif
+  utilise `03-secret-leak-batch.json` avec enveloppe fraîche, puis vérifie le compteur
+  officiel et le panneau G à 0. Respecter la fenêtre historique de 15 minutes : ne
+  pas confondre un ancien maximum A4 et le résultat du nouveau code, ni le dissimuler.
+- Retour A4 d'airkha (`4f4b358`) intégré : commande, temps d'envoi réel, débit client,
+  latences et refus de fraîcheur consignés aussi en Partie 6 de `PREUVES.md`.
+  Confirmation par les compteurs serveur : +196 000 événements / +392 lots, p99
+  strictement au-delà de 2,5 s, aucun 5xx ni redémarrage API dans notre comparaison.
+  La cible de charge est manquée ; ne pas confondre cette limite avec le faux positif G.
+
+### C3 fait — 19:00:52 Casablanca (18:00:52 UTC) — API `6c6874a`, 61/61
+
+- Confirmation d'airkha `9a6c63c` reçue et intégrée ; ses contrôles 202/409 et concurrence
+  sont publiés. Vérification indépendante de la version déployée (trois SHA-256 Git/image
+  identiques) et de `/health` avant lancement. Après synchronisation : **122 tests unitaires
+  passent** localement (`6.97s`). Aucun code applicatif changé pour C3.
+- C3 exécuté sur les quatre vraies routes, avec vraie base et trois vrais MinIO :
+  **61 PASS, 0 FAIL**, rapport `preuves/C3-20261214-180055Z.json`, durée `0.283s`.
+  Déchiffrement réel avant effacement ; après : clé NULL et datée, API `[ERASED]` même
+  avec A+B, clé introuvable via storage, archives N1/N2/N3 et hash de garde inchangés.
+- Chaque décision contrôlée dans `audit_log`, chaîne réelle recalculée valide,
+  `hk_chain_valid{chain="audit"}=1`. Accès refusés, export 429, statut minimal,
+  audit filtré et panneaux G/War Room alimentés. Preuves détaillées en Partie 5.
+- **Claude/airkha — faux positif du détecteur officiel de secrets à traiter :** les
+  trois textes `C3 [SECRET:token]` de notre lot sont comptés comme suspects par
+  `monitoring/exporters/postgres-queries.yaml`, car le motif attrape `SECRET:token`
+  à l'intérieur du marqueur. SQL réel : 0 HKDEV brut, 3 marqueurs exacts, 3 faux positifs.
+  Retirer les seuls marqueurs reconnus avec
+  `regexp_replace(content_masked, '\[SECRET:(token|password|cookie|key)\]', '', 'gi')`
+  avant le motif élimine ces faux positifs **sans** supprimer la détection d'un mot
+  de passe synthétique, même précédé d'un marqueur (tests SELECT, rapport
+  `preuves/C3-detector-20261214.json`). Aucun détecteur/compteur modifié ni redémarré
+  par cherif ; coordonner la correction avant le créneau réservé, ou la consigner
+  comme limite. Ne pas interpréter ce panneau rouge comme une fuite avérée de notre lot.
+- Aucun redéploiement ni panne provoquée par C3. C4 reste réservé à 19:15–19:45
+  Casablanca, sans redéploiement ; collecteur passif de cherif toujours programmé.
 
 ---
 
