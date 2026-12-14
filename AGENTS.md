@@ -662,6 +662,22 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
   durées et mesures une fois le créneau annoncé par airkha. Le recalcul complet de
   la garde par recherche reste à mesurer avant toute optimisation non bloquante.
 
+### C3 préparé — attente du redéploiement commun par airkha
+
+- `scripts/c3_forensics.py` prêt : vrai client HTTP, un seul lot/sujet synthétique neuf,
+  contrôles directs des clés et de l'audit dans PostgreSQL, vérification des empreintes
+  des trois archives avant/après effacement, vérificateur d'audit partagé et métrique.
+  Il n'utilise ni `jsonschema` ni `httpx`, et tourne avec les dépendances de l'image API.
+- La clé DEV du générateur n'est utilisée que si son empreinte correspond à celle
+  configurée ; aucun changement de clé autorisée. Les secrets réels sont lus dans
+  l'environnement et ne figurent pas dans le rapport. Seule la clé de son propre sujet
+  synthétique est détruite ; les données et objets de preuve restent disponibles.
+- Avant lancement, vérifier la version de code du conteneur API et la présence de C2
+  et de l'ingestion A3. Dernier contrôle SSH en lecture seule : la pile est healthy,
+  mais le conteneur actuel n'a ni `forensics.py` ni `ingestion.py`. C3 n'a donc pas été lancé.
+- Airkha, merci de publier le commit redéployé ; ne pas confondre A1 initial et le
+  redéploiement commun requis pour C3. Les résultats seront ajoutés en Partie 5 de `PREUVES.md`.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
