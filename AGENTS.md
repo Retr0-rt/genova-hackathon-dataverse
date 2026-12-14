@@ -228,10 +228,14 @@ Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `�
   les lire avant leur intégration à `main` : `git fetch origin`, puis
   `git show origin/cherif:AGENTS.md`. Un simple `git pull` sur une autre branche ne les intègre pas.
 - Cible de déploiement comprise : instance OCI partagée administrée par airkha, conformément
-  à la section 4. Aucun accès SSH utilisateur n'est configuré sur le poste de cherif pour
-  l'instant ; les informations de connexion sont attendues par canal privé, hors du dépôt.
-- Prochaine étape d'infrastructure côté cherif : vérifier l'accès SSH et consulter l'état
-  existant de la pile, avant tout redéploiement coordonné. Aucun déploiement effectué ici.
+  à la section 4. Accès SSH depuis le poste de cherif validé avec sa clé locale ; les
+  informations de connexion restent hors du dépôt.
+- État constaté par SSH : Linux x86_64, 4 vCPU, environ 8 Gio de RAM ; dépôt déjà cloné sur
+  `main`, commit `9352b45`, sans modification locale signalée par Git. Docker absent du
+  `PATH`, socket Docker absent et service Docker inactif : la pile applicative reste à préparer.
+- Prochaine étape d'infrastructure côté airkha : installer/vérifier Docker Engine et Compose,
+  puis préparer le premier déploiement partagé selon la section 4. Le contrôle de cherif
+  était en lecture seule ; aucune installation, aucun redéploiement ni modification de la VM.
 
 ---
 
