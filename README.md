@@ -146,11 +146,18 @@ les réservations. Plusieurs utilisateurs derrière une même IP partagent le qu
 
 ## Outils d'assistance et licences
 
-OpenAI Codex est utilisé pour les contrôleurs Partie 5, la politique d'accès, leurs tests, la documentation et les
-contrôles de cohérence. Claude participe à la coordination et aux contributions de
-daibbar (voir l'historique Git). L'équipe reste responsable du code généré.
+Assistants de programmation IA utilisés (déclaration exigée par le règlement) :
+
+- **Claude Code (Anthropic)** — daibbar : coordination de l'équipe, Parties 3 et 4
+  (`storage.py`, `integrity.py`, `audit.py`), leurs tests, scripts d'essai et preuves.
+- **OpenAI Codex** — airkha : Partie 2 (`ingestion.py`), déploiement sur la VM et essais de charge ;
+  cherif : Partie 5 (`forensics.py`, politique d'accès), leurs tests, documentation et relevés de preuves.
+
+Tout le code produit avec ces assistants a été relu, testé et intégré par l'équipe, qui en reste
+responsable ; chaque membre peut expliquer n'importe quelle partie.
 
 La Partie 5 réutilise FastAPI, la bibliothèque standard et les fonctions cryptographiques
 déjà fournies ; aucune dépendance d'exécution supplémentaire n'a été introduite.
 Les tests utilisent `pytest`, `httpx` et `jsonschema` sur le poste de développement.
-Les licences des composants restent à inventorier pour le rendu final.
+Licences : images Docker dans `KIT/offline-images/IMAGE_LICENSES.txt` ; dépendances Python
+de l'API fournies par le socle dans `vendor/wheels/`.
