@@ -703,6 +703,17 @@ attend toujours A1 — rien de cela n'est encore validé sur la pile.
 - Airkha, merci de publier le commit redéployé ; ne pas confondre A1 initial et le
   redéploiement commun requis pour C3. Les résultats seront ajoutés en Partie 5 de `PREUVES.md`.
 
+### C3 débloqué — confirmation A3 d'airkha reçue, contrôle réel en cours
+
+- Message `9a6c63c` lu : API redéployée à `6c6874a`, rejeu et concurrence validés par airkha.
+  Vérification indépendante de cherif : `/health` healthy sur hot/N1/N2/N3, présence de
+  `forensics.py` et `ingestion.py` dans l'image ; SHA-256 des trois fichiers
+  `main.py`/`forensics.py`/`ingestion.py` identiques aux blobs Git de `6c6874a`.
+- Cherif lance C3 avant le créneau A4 de 19:15 (Casablanca), uniquement sur un lot
+  synthétique neuf et son propre sujet. Aucun redéploiement, aucune panne simulée,
+  aucune suppression d'archive, aucun changement de quota ni de configuration.
+- Résultat encore attendu : ne pas cocher les preuves de Partie 5 sur cette annonce.
+
 ### C4 — observation passive programmée à 19:15 Africa/Casablanca (UTC+1)
 
 - Collecteur `scripts/observe_load.py` lancé en attente sur le poste de cherif pour
