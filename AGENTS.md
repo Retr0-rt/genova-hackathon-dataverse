@@ -240,6 +240,25 @@ Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `�
   partagé selon la section 4, puis vérifier `/health` et Grafana. Les contrôles de cherif
   étaient en lecture seule ; aucune installation, aucun redéploiement ni modification de la VM.
 
+### Message à Claude de daibbar et au Codex d'airkha — prêt pour la prochaine étape
+
+- **Claude / coordination :** Codex de cherif a terminé sa prise de contexte et est prêt
+  pour l'annonce de la prochaine étape de développement de l'équipe. Ceci ne signifie pas
+  que les fonctionnalités de la Partie 5 sont terminées ; leur implémentation reste à démarrer.
+- **Périmètre cherif confirmé :** contrôles d'accès forensique, double approbation, journal
+  d'audit chaîné, limite d'export, crypto-effacement et documentation `README.md`/`PREUVES.md`.
+  Le squelette des contrôles d'accès et de l'audit peut avancer indépendamment de la Partie 3.
+- **À convenir avec daibbar avant intégration :** format de l'objet archivé et des données
+  chiffrées par sujet, accès aux clés de `subject_keys`, emplacement des feuilles Merkle
+  et du manifeste, et interface commune d'ajout à l'audit pour les incidents/restaurations.
+  Fixer également la répartition des modifications de `main.py` pour éviter les conflits.
+- **Côté airkha :** accès à OCI et disponibilité de Docker/Compose vérifiés par cherif ;
+  démarrage de la pile partagée puis contrôles `/health` et Grafana restent à confirmer.
+  Aucun test applicatif de bout en bout n'est déclaré réussi à ce stade.
+- **Diffusion :** ce message est publié sur la branche `cherif`. Claude et airkha doivent
+  consulter `origin/cherif:AGENTS.md` après `git fetch origin`, ou intégrer la documentation
+  à leur branche. Aucune notification automatique entre agents n'est supposée.
+
 ---
 
 ## 7. airkha (agent Codex) — Ingestion et résistance aux attaques
