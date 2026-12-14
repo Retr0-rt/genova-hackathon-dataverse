@@ -148,8 +148,8 @@ second corps sur la même route et obtenu un 202 et un 409.
   base et MinIO partagés. Un lot frais du générateur (2 événements, PoW 8) envoyé
   via HTTP reçoit 202, avec réplication déclarée ok sur N1/N2/N3. Le même corps
   envoyé à nouveau reçoit 409. Un lot de test accepté et un refus de rejeu sur la pile.
-- [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
-- [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
+- [x] chaque lot fautif de `sample-corpus` reçoit le code attendu — les fixtures sont datées (manifeste : « régénérer avec --created-at now ») ; le 14/12 à 19:55 UTC, chaque cas régénéré frais avec le générateur puis envoyé à l'API : 01 normal 202, 02 mixte 202, 03 fuite de secret 202, 04 signature invalide 403 `signature`, 05 premier envoi 202 puis 06 copie 409 `replay`, 07 PoW insuffisant (nonce 0) 429 `pow`, 08 horloge décalée de 5 min 422 `clock`.
+- [x] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté — le 14/12 à 19:55 UTC, sur l'API : structure+PoW → 422 `structure` ; PoW+hash+horloge → 429 `pow` ; hash+signature+horloge → 422 `hash` ; clé+horloge → 403 `key` ; signature+horloge → 403 `signature`. Ordre conforme au tableau des 7 contrôles du sujet.
 - [x] un lot signé correctement mais avec une autre clé est refusé en `403` — le 14/12 à 19:25:18 UTC, lot du générateur signé avec une clé P-256 neuve (`openssl genpkey`) : `403 {"detail":"key"}` ; `04-invalid-signature-batch.json` : `403 {"detail":"signature"}`. Remarque : `setup-keys` du générateur recrée toujours la même clé de développement, d'où l'usage d'`openssl`.
 - [x] un rejeu est refusé en `409`, un lot décalé de 5 min en `422` — le 14/12 à 19:08 UTC, POST de lots frais du générateur sur OCI : 202 puis 409 ; lot signé à −300 s : 422.
 - [x] deux envois simultanés du même lot donnent un 202 et un 409 — deux threads synchronisés par barrière sur la route HTTP réelle, le 14/12 à 19:08 UTC.
