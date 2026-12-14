@@ -230,12 +230,15 @@ Valeurs possibles : `⬜ pas commencé` · `🟡 en cours` · `✅ fait` · `�
 - Cible de déploiement comprise : instance OCI partagée administrée par airkha, conformément
   à la section 4. Accès SSH depuis le poste de cherif validé avec sa clé locale ; les
   informations de connexion restent hors du dépôt.
-- État constaté par SSH : Linux x86_64, 4 vCPU, environ 8 Gio de RAM ; dépôt déjà cloné sur
-  `main`, commit `9352b45`, sans modification locale signalée par Git. Docker absent du
-  `PATH`, socket Docker absent et service Docker inactif : la pile applicative reste à préparer.
-- Prochaine étape d'infrastructure côté airkha : installer/vérifier Docker Engine et Compose,
-  puis préparer le premier déploiement partagé selon la section 4. Le contrôle de cherif
-  était en lecture seule ; aucune installation, aucun redéploiement ni modification de la VM.
+- État constaté par SSH : Linux x86_64, 4 vCPU, environ 8 Gio de RAM ; dépôt repéré sur
+  `main`, commit `9352b45`, sans modification locale lors du premier contrôle.
+- Dernier contrôle : accès SSH réussi et service de métadonnées OCI joignable (HTTP 200).
+  Docker est désormais disponible (29.10.2), Compose aussi (v5.8.1), service Docker actif.
+  `docker ps` ne montre aucun conteneur en cours ; environ 7 Gio de RAM disponibles et
+  74 Gio libres sur le disque système. Le constat précédent d'absence de Docker est dépassé.
+- Prochaine étape d'infrastructure côté airkha : préparer et démarrer le premier déploiement
+  partagé selon la section 4, puis vérifier `/health` et Grafana. Les contrôles de cherif
+  étaient en lecture seule ; aucune installation, aucun redéploiement ni modification de la VM.
 
 ---
 
