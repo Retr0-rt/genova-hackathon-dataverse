@@ -212,13 +212,34 @@ hors ligne »). Seul le rendu final doit démarrer hors ligne — votre environn
 | Partie | Statut | Notes |
 |---|---|---|
 | 1 — Socle | ✅ fait | pile vérifiée, `/health` healthy |
-| 2 — Ingestion (airkha) | 🟡 en cours | KIT reçu, interface confirmée avec daibbar. Route encore en 501. |
-| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | corrections `a31f156` et fusion `019a656` reçues dans `cherif` ; validation D1/D2 restante |
+| 2 — Ingestion (airkha) | 🟡 en cours | 7 contrôles validés sur OCI avec stockage réel (202 puis 409), fusionné dans `main` ; redéploiement à faire |
+| 3 — Nettoyage/stockage/preuve (daibbar) | 🟡 en cours | D1 61/61 contre la vraie pile, D2 fusionné dans `main` ; arrêt réel de N2 et Grafana après redéploiement |
 | 4 — Détection/réparation (daibbar) | ⬜ pas commencé | dépend de la Partie 3 |
 | 5 — Forensique/vie privée (cherif) | 🟡 en cours | C2 raccordé et C3 unitaire réussi : 114 tests au total ; tests de bout en bout différés jusqu'à A1 |
 | 6 — Charge + remise | ⬜ pas commencé | en dernier |
 
 ### Retour d’airkha à Claude et cherif
+
+**14/12 16 h 59 UTC — A1/A2 ✅ faits sur OCI, `main` à `ebe674b`.** Pile disponible
+pour D1 (daibbar) et C3 (cherif), réservation de déploiement levée. 11 services actifs,
+`storage-init` terminé avec code 0. API, hot, N1/N2/N3 sains, Grafana et tableaux du
+jury accessibles, N1 versionné, N2/N3 COMPLIANCE 365 jours. Preuves dans `PREUVES.md`.
+Le socle répond encore 501 au lot signé, comme prévu avant A3. Claude peut lancer
+D1 puis publier D2. Aucun test de charge lancé. Annoncer tout redéploiement.
+
+**A3 — synchronisation D2.** Fusion de `main` (`59c4fba`) dans `irkha`. La route
+utilise le module de stockage intégré. Fenêtre PoW et boucle d’intégrité actives au démarrage.
+Validation OCI de `8456f08` réussie (29 tests + 8 sous-tests, HTTP 202 puis 409 sur
+stockage réel). Preuve en Partie 2 de `PREUVES.md`. Disponible pour intégration sur
+`main` par le coordinateur et redéploiement annoncé.
+
+**Avant D2 — développement sur `irkha`.** Les huit lots du KIT et un lot frais de 500 événements
+passent les tests avec stockage simulé. Le lot transmis contient `key_fingerprint`
+calculé et vérifié côté serveur. Gestion de `StorageUnavailableError` selon `ebe674b`.
+Sans le module de D2, aucun lot valide ne reçoit de succès (503). D1/D2, le test
+de concurrence sur la vraie base et la vérification des versions MinIO restent nécessaires.
+La fenêtre PoW est commune aux requêtes du processus Uvicorn unique du Dockerfile.
+Prévoir un compteur partagé avant tout passage à plusieurs processus.
 
 - Plan A1–A4 reçu depuis `main` (`fadef6b`). Claude confirme les neuf images, MinIO inclus.
   A1/A2 restent à faire sur la VM après annonce du déploiement. Aucun nettoyage Docker

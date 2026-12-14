@@ -36,6 +36,7 @@ import urllib3
 
 from . import integrity  # Partie 4 (daibbar) : détection et réparation
 from . import storage  # Partie 3 (daibbar) : nettoyage, stockage, preuve
+from . import ingestion
 
 BUCKET = "logs"
 NODES = ("n1", "n2", "n3")
@@ -221,6 +222,9 @@ async def lifespan(app: FastAPI):
     app.state.integrity = integrity.IntegrityState()
     app.state.forensic_policy = __import__("app.access", fromlist=["ForensicAccessPolicy"]).ForensicAccessPolicy(settings)
     _init_label_sets()
+    window = app.state.pow_window = ingestion.Window()
+    metrics.pow_window_events.set_function(window.count)
+    metrics.pow_difficulty.set_function(window.difficulty)
     watchers = [asyncio.create_task(storage_watch(app)), asyncio.create_task(db_watch(app)),
                 asyncio.create_task(integrity.integrity_loop(app))]
     yield
@@ -275,7 +279,9 @@ def todo(part: str) -> JSONResponse:
 
 @app.post("/ingest/batch")
 async def ingest_batch(request: Request):
-    return todo("partie 2")
+    ip = request.client.host if request.client else ""
+    status, body = await ingestion.ingest(request.app, await request.body(), ip, metrics, storage)
+    return JSONResponse(body, status_code=status)
 
 
 @app.get("/storage/status")

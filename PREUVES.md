@@ -5,9 +5,9 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 ## Partie 1 — Démarrer le socle
 
 - [ ] `docker compose up -d --pull never` démarre les 12 services, réseau coupé
-- [ ] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
-- [ ] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
-- [ ] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
+- [x] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
+- [x] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
+- [x] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
 - [x] les tests de `api/tests` passent
   - Contrôle local sur `cherif`, après intégration de `main` (`3c47437`) :
     `python -m pytest api/tests -q` → `5 passed in 0.26s`.
@@ -16,12 +16,71 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
     `daibbar` (`ee58e7b`) : `python -m pytest api/tests -q` → `54 passed in 2.72s`.
     Périmètre : 5 primitives, 41 cas de politique d'accès et 8 cas de masquage ;
     aucune validation SQL/MinIO ou de démarrage HTTP n'en découle.
-- [ ] un lot du générateur arrive sur `/ingest/batch`
+- [x] un lot du générateur arrive sur `/ingest/batch`
 - [ ] chaque membre de l'équipe sait réinitialiser la plateforme
+
+### Contrôles OCI du 14 décembre, 16 h 57 à 16 h 59 UTC
+
+Sur `main` à `ebe674b`, après `git pull --ff-only origin main`, les neuf images
+étaient présentes. La VM restait connectée. Le démarrage réseau coupé reste à prouver.
+
+- `docker compose build --pull=false api` puis `docker compose up -d --pull never --no-build`
+  et `docker compose ps -a` — 11 services actifs, contrôles de santé API, hot et
+  cAdvisor au vert, `storage-init` terminé avec code 0.
+- `curl -fsS "http://127.0.0.1:${HK_PUBLIC_PORT}/health"` — healthy. Latences en ms
+  de hot, N1, N2 et N3 respectivement 0,80 / 2,04 / 2,01 / 2,01.
+- Requêtes GET anonymes sur Grafana via `curl -fsS` — `/api/health` renvoie
+  `database=ok`, `/api/dashboards/home` renvoie « HK 2026 — Synthèse du jury ».
+  `/api/search` liste aussi War Room et A, B, C, D, F, G.
+- `docker compose exec -T api python -` avec les clients de `app.init_storage`.
+  `get_bucket_versioning("logs").status` renvoie `Enabled` sur les trois nœuds.
+  `get_object_lock_config("logs")` sur N2 et N3 renvoie `COMPLIANCE`, `(365, 'Days')`.
+- `python -B -m pytest api/tests -q -p no:cacheprovider` dans le venv de tests —
+  5 réussites sur le socle, puis 13 tests et 8 sous-tests réussis dans une copie isolée
+  de `irkha` à `979c935`. Import de `app.main` réussi sur cette copie.
+- Dans le conteneur API, `generate_batch` du KIT avec la clé de développement,
+  horodatage courant, graine 1329, scénario normal, un événement et 8 bits.
+  Empreinte conforme à la configuration. `POST /ingest/batch` renvoie 501 sur le socle.
+  Ce contrôle prouve uniquement que la requête atteint la route.
 
 ## Partie 2 — Recevoir les lots sans se faire tromper
 
-- [ ] un lot valide du générateur est accepté (`202`)
+### Vérifications unitaires du 14 décembre sur `irkha`
+
+- `python3 -B -m unittest discover -s api/tests -p test_ingestion.py -v` sous Ubuntu
+  (WSL) — 8 tests réussis. Horloge fixée à la date du corpus uniquement dans les tests.
+  Codes des fichiers 01 à 08 dans l’ordre du manifeste, avec base et stockage simulés
+  — 202, 202, 202, 403, 202, 409, 429, 422. Le lot frais signé de 500 événements
+  produit par le générateur reçoit 403 avec une autre empreinte, puis 202 avec
+  l’empreinte de confiance et 409 au rejeu. Deux copies concurrentes donnent 202 et 409.
+- Fenêtre simulée — 20 000 événements à 6 bits, 20 001 à 8 bits, puis retour à 6
+  après expiration. Vérification de la priorité des contrôles et des erreurs de stockage.
+- `python3 -B KIT/validator-public/validate.py --self-test` — PASS (16 contrôles du KIT).
+  Ces résultats ne prouvent ni la persistance réelle ni les performances HTTP.
+
+### Essai à exécuter après D2 et annonce du créneau
+
+Depuis un client avec le générateur du KIT et la clé de développement autorisée,
+utiliser une graine différente par passage et le port API de la pile partagée.
+
+```sh
+python3 KIT/generator-dev/hk2026_generator.py load --url "$API_URL/ingest/batch" \
+  --rate 15000 --duration 30 --batch-size 500 --difficulty 8 --seed "$(date +%s)"
+```
+
+Relever les codes HTTP, le débit, le p99 client, le p99 serveur de
+`hk_ingestion_seconds`, la disponibilité de `/health` et le retard de chaque réplique.
+
+### Vérifications de bout en bout
+
+- [x] un lot valide du générateur est accepté (`202`)
+
+  OCI, fusion `8456f08` — `python -B -m pytest api/tests -q -p no:cacheprovider`
+  donne 29 tests et 8 sous-tests réussis. `docker compose run --rm --no-deps -T` avec
+  le code fusionné monté en lecture seule, Uvicorn sur le loopback du conteneur,
+  base et MinIO partagés. Un lot frais du générateur (2 événements, PoW 8) envoyé
+  via HTTP reçoit 202, avec réplication déclarée ok sur N1/N2/N3. Le même corps
+  envoyé à nouveau reçoit 409. Un lot de test accepté et un refus de rejeu sur la pile.
 - [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
 - [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
 - [ ] un lot signé correctement mais avec une autre clé est refusé en `403`
